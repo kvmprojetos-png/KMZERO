@@ -38,6 +38,19 @@
       ]
     },
     {
+      "source": "/projetos/casa-ana-paula(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
       "source": "/projetos/residencia-rio-espera(.*)",
       "headers": [
         {
@@ -97,9 +110,7 @@
       "source": "/app",
       "destination": "/app/",
       "permanent": true
-    },
-    { "source": "/projetos/casa-ana-paula/:path*", "destination": "/projetos/residencia-rio-espera/:path*", "permanent": true },
-    { "source": "/projetos/casa-ana-paula", "destination": "/projetos/residencia-rio-espera/", "permanent": true }
+    }
   ],
   "rewrites": [
     {
@@ -109,6 +120,10 @@
     {
       "source": "/projetos/rodoviaria-sooretama",
       "destination": "/projetos/rodoviaria-sooretama/index.html"
+    },
+    {
+      "source": "/projetos/casa-ana-paula",
+      "destination": "/projetos/casa-ana-paula/index.html"
     },
     {
       "source": "/projetos/residencia-rio-espera",
