@@ -1,21 +1,24 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend } from "recharts";
-import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T } from "../theme.js";
+import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T, ACAO, N, DISPLAY_FONT } from "../theme.js";
 import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm, dataLocalIso } from "../utils.js";
 import { cloudRefs, enviarFotoNuvem, observarFotosNuvem, semUndefined, enviarDocNuvem, removerDocNuvem, observarColecaoNuvem, store, getEmpresaId } from "../lib/store.js";
 import { FILE_DB_VERSION, FILE_STORE_NAME, openFileDB, fileStore, lerArquivoComoBase64, formatarTamanhoBytes, iconePorTipoArquivo, restaurarAnexosLocais } from "../lib/fileStore.js";
 import { carregarScript, carregarPDFLibs, KM_PDF_PAGE_CSS, KM_PDF_CSS, gerarHeaderHTML, gerarFooterHTML, gerarAssinaturasHTML, fmtQtd, abrirOuBaixarHTML } from "../lib/pdf.js";
-import { reduzirImagem } from "../lib/imagem.js";
+import { useFotoDoFormulario, ROTULO_PREPARANDO } from "../lib/useFotoDoFormulario.js";
+import { normalizarConfirmacao } from "../lib/exclusaoEmpresa.js";
 import { DEFAULT_FORNECEDORES, DEFAULT_OBRAS, DEFAULT_TRABALHADORES, gerarDadosMes30Dias, DEFAULT_EQUIPS, CARGOS, detectarUnidade, CATALOGO_KM_FULL, CAT_KM_BUSCA, CAT_KM_CATEGORIAS, CAT_KM_SUBCATEGORIAS, MATERIAIS_BANCO_DETALHADO, MATERIAIS_BANCO, MATERIAIS, CATALOGO_FROTA, CATALOGO_FROTA_NOMES, CATALOGO_EQUIPAMENTOS, CATALOGO_EQUIPAMENTOS_NOMES, MATERIAL_INFO, EQUIP_COLOR, STATUS_COLOR, EMPRESA_TEMPLATE, DEFAULT_FUNC_ESCRITORIO, DEFAULT_ATIVOS, VALOR_HORA_CARGO } from "../data/catalogos.js";
-import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura } from "../components/ui.jsx";
+import { Icone } from "../components/Icones.jsx";
+import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, IconeLapis, IconeLixeira } from "../components/ui.jsx";
 
+const VERSAO = typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : ""; // vite.config.js
 export function TelaGerarSimulacao({ onGerar, onBack }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
       <KMHeader title="Gerar 30 Dias" sub="Modo demonstração" onBack={onBack} />
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
 
-        <div style={{ background: `linear-gradient(135deg,#7c3aed,#5b21b6)`, color: "#fff", borderRadius: 14, padding: 18, marginBottom: 14 }}>
+        <div style={{ background: `linear-gradient(135deg,#555b61,#454b51)`, color: "#fff", borderRadius: 14, padding: 18, marginBottom: 14 }}>
           <div style={{ fontSize: 36, marginBottom: 6 }}>🎬</div>
           <div style={{ fontSize: 16, fontWeight: 800 }}>Simular 1 mês de operação</div>
           <div style={{ fontSize: 11, opacity: 0.9, marginTop: 4 }}>
@@ -43,11 +46,11 @@ export function TelaGerarSimulacao({ onGerar, onBack }) {
 
         <div style={{ background: T.avisoFundo, borderRadius: 12, padding: 12, marginBottom: 10, fontSize: 11, color: T.avisoTexto, lineHeight: 1.5 }}>
           ⚠️ <b>Cuidado:</b> Isto vai <b>SUBSTITUIR</b> todos os dados atuais (RDOs, pedidos, fotos, despesas, etc).<br/><br/>
-          🗑️ Você pode <b>excluir cada um manualmente</b> depois pra ver o app vazio de novo.<br/><br/>
+          Você pode <b>excluir cada um manualmente</b> depois pra ver o app vazio de novo.<br/><br/>
           💾 Antes de gerar, recomendo fazer um <b>Backup</b> em <i>Sistema → Exportar dados</i>.
         </div>
 
-        <Btn label="🎬 GERAR 30 DIAS DE DADOS" color="#7c3aed" onClick={onGerar} />
+        <Btn label="Gerar 30 dias de dados" color={N[700]} onClick={onGerar} />
         {/* Botão neutro segue o tema; o Btn cola `${color}55` na sombra (inválido com var()), por isso a sombra vem do token */}
         <Btn label="Cancelar" color={T.superficie2} text={T.titulo} onClick={onBack} style={{ marginTop: 8, boxShadow: T.sombra }} />
       </div>
@@ -62,7 +65,9 @@ export function TelaBackup({ todoEstado, onRestaurar, onBack }) {
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
   const [modoImportar, setModoImportar] = useState(false);
+  const [trocar, setTrocar] = useState(false); // desligado: só completa com o que falta
 
+  const semImagem = (todoEstado.fotosObras || []).filter(f => !f.foto).length; // só o caminho na nuvem, sem os bytes
   const dataHoje = dataLocalIso();
   const filename = `kmzero-backup-${dataHoje}.json`;
 
@@ -118,10 +123,32 @@ export function TelaBackup({ todoEstado, onRestaurar, onBack }) {
     if (!Array.isArray(dados?.obras) || !Array.isArray(dados?.trabalhadores)) throw new Error("Arquivo inválido. Verifique se é um backup do KMZERO.");
     const meta = dados._kmzeroBackup;
     if (meta && (meta.tipo !== "kmzero-saida-v1" || meta.empresaId !== getEmpresaId())) throw new Error("Este backup de saída pertence a outra empresa e não pode ser restaurado nesta conta.");
-    if (!confirm("Restaurar este backup?\n\nOs registros serão MESCLADOS aos atuais (mesmo id: vale o do backup). Nada é apagado.\n\nCom a nuvem ativa, o resultado vale para toda a empresa e todos os aparelhos. Anexos locais permanecem neste aparelho.")) return;
-    if (meta) await restaurarAnexosLocais(dados.anexosLocais || [], meta.empresaId);
-    await onRestaurar(dados);
-    setSucesso("✅ Backup mesclado com sucesso, incluindo os anexos locais quando presentes.");
+    const n = (x, um, varios) => `${x} ${x === 1 ? um : varios}`;
+    // Pergunta já sabendo o que muda; os anexos só voltam depois do sim
+    const confirmarRestauro = async ({ faltam, mudaram, fotos }) => {
+      const mudou = trocar ? 0 : mudaram;
+      if (!faltam && !fotos && !(trocar && mudaram) && !dados.anexosLocais?.length) {
+        alert(`Este backup não tem nada que falte aqui.${mudou ? `\n\n${n(mudou, "registro mudou", "registros mudaram")} depois dele e ${mudou === 1 ? "fica como está" : "ficam como estão"} hoje.` : ""}`);
+        return false;
+      }
+      const partes = [faltam ? `• ${n(faltam, "registro que falta aqui vai entrar", "registros que faltam aqui vão entrar")}.` : "",
+        fotos ? `• ${n(fotos, "foto de ficha ou comprovante volta", "fotos de ficha ou comprovante voltam")} para este aparelho.` : "",
+        trocar && mudaram ? `• ${n(mudaram, "registro atual VOLTA a ser como no arquivo", "registros atuais VOLTAM a ser como no arquivo")}. O que mudou neles depois do backup se perde (ponto, ficha, vale, pedido, RDO).` : "",
+        mudou ? `• ${n(mudou, "registro mudou", "registros mudaram")} depois do backup e ${mudou === 1 ? "fica como está" : "ficam como estão"} hoje.` : ""].filter(Boolean);
+      if (!confirm(`Restaurar este backup?\n\n${partes.join("\n")}\n\nNada é apagado. Com a nuvem ativa, o resultado vale para toda a empresa e todos os aparelhos. Mensagens e anexos locais permanecem neste aparelho.`)) return false;
+      if (meta) await restaurarAnexosLocais(dados.anexosLocais || [], meta.empresaId);
+      return true;
+    };
+    setSucesso("Conferindo o backup com a nuvem...");
+    let envio;
+    try { envio = await onRestaurar(dados, { trocar, confirmar: confirmarRestauro }); } finally { setSucesso(""); }
+    if (!envio) return; // desistiu, ou não havia nada a trazer
+    if (envio.recusados) {
+      setErro(`⚠️ O backup entrou neste aparelho, mas a nuvem não aceitou ${envio.recusados} registro(s): os outros aparelhos não vão vê-los. Confira a internet e o seu acesso e restaure de novo.`);
+      return;
+    }
+    setSucesso("✅ Backup mesclado com sucesso, incluindo os anexos locais quando presentes."
+      + (envio.emAndamento ? " O envio para a nuvem continua: deixe o app aberto com internet." : ""));
   };
 
   const importarArquivo = (e) => {
@@ -170,7 +197,7 @@ export function TelaBackup({ todoEstado, onRestaurar, onBack }) {
       <KMHeader title="Backup & Restaurar" sub="Segurança dos seus dados" onBack={onBack} />
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
         <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-          <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 10, fontSize: 14 }}>📦 Resumo dos Dados</div>
+          <div style={{ fontFamily: DISPLAY_FONT, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, marginBottom: 8, fontSize: 15 }}>Resumo dos dados</div>
           {Object.entries(stats).map(([k, v]) => (
             <div key={k} style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", borderBottom: `1px solid ${T.borda}` }}>
               <span style={{ fontSize: 13, color: T.texto2 }}>{k}</span>
@@ -180,46 +207,54 @@ export function TelaBackup({ todoEstado, onRestaurar, onBack }) {
         </div>
 
         <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-          <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 4, fontSize: 14 }}>💾 Salvar Backup</div>
+          <div style={{ fontFamily: DISPLAY_FONT, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, marginBottom: 8, fontSize: 15 }}>Salvar backup</div>
           <div style={{ fontSize: 11, color: T.texto2, marginBottom: 12 }}>Recomendação: faça backup ao menos 1× por semana.</div>
 
-          <Btn label="📲 Compartilhar (WhatsApp / Drive / Email)" color={BLUE} onClick={compartilhar} style={{ marginBottom: 8 }} />
+          <Btn label="Compartilhar (WhatsApp, Drive, e-mail)" color={N[700]} onClick={compartilhar} style={{ marginBottom: 8 }} />
           <div style={{ fontSize: 10, color: T.texto2, textAlign: "center", marginBottom: 10 }}>Funciona melhor no celular</div>
 
           <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-            <button onClick={enviarWhatsApp} style={{ flex: 1, padding: 10, background: "#25D366", color: "#fff", border: "none", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>💬 WhatsApp</button>
-            <button onClick={enviarEmail} style={{ flex: 1, padding: 10, background: RED, color: "#fff", border: "none", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>📧 E-mail</button>
+            <button onClick={enviarWhatsApp} style={{ flex: 1, padding: 10, background: "transparent", color: T.texto, border: `1px solid ${T.borda2}`, borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>💬 WhatsApp</button>
+            <button onClick={enviarEmail} style={{ flex: 1, padding: 10, background: "transparent", color: T.texto, border: `1px solid ${T.borda2}`, borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>📧 E-mail</button>
           </div>
-          <Btn label="💾 Baixar Arquivo .json" color={GREEN} onClick={exportar} />
+          <Btn label="Baixar arquivo .json" color={ACAO} onClick={exportar} />
+          <div style={{ fontSize: 11.5, color: T.texto2, lineHeight: 1.5, marginTop: 10 }}>
+            Leva os cadastros e os lançamentos. Os anexos das obras não entram: baixe-os em cada obra.
+            {semImagem > 0 && <b style={{ color: T.avisoTexto }}> {semImagem} foto(s) da galeria ainda não carregaram e vão sem a imagem.</b>}
+          </div>
         </div>
 
         <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-          <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 4, fontSize: 14 }}>📥 Restaurar Backup</div>
-          <div style={{ fontSize: 11, color: ORANGE, marginBottom: 10, fontWeight: 600 }}>⚠️ Mescla o backup aos dados atuais (mesmo id: vale o do backup). Com a nuvem ativa, vale para toda a empresa.</div>
+          <div style={{ fontFamily: DISPLAY_FONT, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, marginBottom: 8, fontSize: 15 }}>Restaurar backup</div>
+          <div style={{ fontSize: 11.5, color: T.avisoTexto, marginBottom: 10, fontWeight: 600 }}>Traz de volta o que falta. O que já existe fica como está hoje. Com a nuvem ativa, vale para toda a empresa.</div>
+          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", fontSize: 11.5, color: T.texto2, lineHeight: 1.45, marginBottom: 10, cursor: "pointer" }}>
+            <input type="checkbox" checked={trocar} onChange={e => setTrocar(e.target.checked)} style={{ marginTop: 2 }} />
+            <span>Também trocar o que já existe pelo que está no arquivo. Só para desfazer um erro: o que mudou depois do backup se perde.</span>
+          </label>
 
           <label style={{ display: "block", padding: 12, borderRadius: 10, border: `1.5px dashed ${T.borda2}`, background: T.superficie2, textAlign: "center", cursor: "pointer", fontSize: 13, color: T.titulo, fontWeight: 600, marginBottom: 8 }}>
             📁 Escolher arquivo .json
             <input type="file" accept=".json,application/json" onChange={importarArquivo} style={{ display: "none" }} />
           </label>
 
-          <button onClick={() => setModoImportar(!modoImportar)} style={{ background: "none", border: "none", color: BLUE, fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
+          <button onClick={() => setModoImportar(!modoImportar)} style={{ background: "none", border: "none", color: T.acento, fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
             {modoImportar ? "▲ Esconder" : "▼ Ou colar texto JSON"}
           </button>
 
           {modoImportar && (
             <div style={{ marginTop: 10 }}>
               <textarea value={textoImport} onChange={e => setTextoImport(e.target.value)} rows={5} placeholder='{"obras":[...],"trabalhadores":[...]}' style={{ ...inputS, resize: "none", fontFamily: "monospace", fontSize: 11 }} />
-              <Btn label="⚠️ Restaurar do texto" color={ORANGE} onClick={importarTexto} />
+              <Btn label="Restaurar do texto" color={N[700]} onClick={importarTexto} />
             </div>
           )}
         </div>
 
         {sucesso && <div style={{ background: T.sucessoFundo, color: GREEN, borderRadius: 8, padding: "10px 12px", fontSize: 13, fontWeight: 600 }}>{sucesso}</div>}
-        {erro && <div style={{ background: T.erroFundo, color: RED, borderRadius: 8, padding: "10px 12px", fontSize: 13, fontWeight: 600 }}>{erro}</div>}
+        {erro && <div style={{ background: T.erroFundo, color: T.erroTexto, border: `1px solid ${T.erroBorda}`, borderRadius: 8, padding: "10px 12px", fontSize: 13, fontWeight: 600 }}>{erro}</div>}
 
-        <div style={{ background: T.avisoFundo, borderRadius: 10, padding: "10px 14px", fontSize: 11, color: T.avisoTexto, marginTop: 12 }}>
-          💡 <b>Dica:</b> use o botão "Compartilhar" no celular pra enviar o backup direto pro Google Drive, e-mail ou WhatsApp num só toque.
-        </div>
+        <p style={{ fontSize: 11.5, lineHeight: 1.6, color: T.texto3, margin: "14px 2px 0", maxWidth: 680 }}>
+          No celular, o botão <b style={{ color: T.texto2 }}>Compartilhar</b> envia o backup direto pro Google Drive, e-mail ou WhatsApp num só toque.
+        </p>
       </div>
       <KMFooter />
     </div>
@@ -257,30 +292,29 @@ export function TelaEscritorio({ obras, funcEscritorio, onBack, onAdd, onEditar,
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
 
         {/* CARD EXPLICATIVO */}
-        <div style={{ background: T.roxoFundo, borderRadius: 12, padding: 14, marginBottom: 12, border: `1px solid #7c3aed33` }}>
-          <div style={{ fontSize: 13, fontWeight: 800, color: T.roxoTexto, marginBottom: 4 }}>📐 Custo indireto / Rateio</div>
-          <div style={{ fontSize: 11, color: T.roxoTexto, lineHeight: 1.5 }}>
-            Funcionários do escritório (engenheiro, secretária, contador, etc) têm o salário <b>rateado igualmente</b> entre as obras ativas. Aparece em cada obra como <b>"Mão de obra indireta"</b>.
-          </div>
-        </div>
+        <p style={{ fontSize: 12.5, lineHeight: 1.6, color: T.texto2, margin: "0 2px 14px", maxWidth: 680 }}>
+          Funcionários do escritório (engenheiro, secretária, contador…) têm o salário <b style={{ color: T.titulo }}>rateado igualmente</b> entre as obras ativas, e aparecem em cada obra como <b style={{ color: T.titulo }}>mão de obra indireta</b>.
+        </p>
 
         {/* RESUMO RATEIO */}
-        <div style={{ background: `linear-gradient(135deg,${NAVY},${NAVY2 || "#243b7a"})`, color: "#fff", borderRadius: 14, padding: 14, marginBottom: 12 }}>
-          <div style={{ fontSize: 11, opacity: 0.85, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>💰 Custo total mensal indireto</div>
-          <div style={{ fontSize: 28, fontWeight: 900, color: GOLD, marginTop: 4 }}>R$ {totalIndireto.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
-          <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
-            <div style={{ flex: 1, background: "rgba(255,255,255,0.15)", borderRadius: 8, padding: 8, textAlign: "center" }}>
-              <div style={{ fontSize: 10, opacity: 0.85 }}>🏗️ Obras ativas</div>
-              <div style={{ fontSize: 18, fontWeight: 900 }}>{numObrasAtivas}</div>
+        <section style={{ background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 14, padding: "18px 20px", marginBottom: 12, boxShadow: T.sombra }}>
+          <div style={{ fontSize: 10.5, letterSpacing: "0.1em", textTransform: "uppercase", color: T.texto3, fontWeight: 700 }}>Custo total mensal indireto</div>
+          <div style={{ fontFamily: DISPLAY_FONT, fontSize: 32, fontWeight: 800, letterSpacing: "-0.025em", color: T.titulo, lineHeight: 1.05, marginTop: 6, fontVariantNumeric: "tabular-nums" }}>
+            <span style={{ fontSize: 17, fontWeight: 700, color: T.texto2 }}>R$ </span>{totalIndireto.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+          </div>
+          <div style={{ display: "flex", gap: 28, marginTop: 16, paddingTop: 14, borderTop: `1px solid ${T.borda}` }}>
+            <div>
+              <div style={{ fontSize: 9.5, letterSpacing: "0.08em", textTransform: "uppercase", color: T.texto3, fontWeight: 700, marginBottom: 3 }}>Obras ativas</div>
+              <div style={{ fontSize: 17, fontWeight: 700, color: T.titulo, fontVariantNumeric: "tabular-nums" }}>{numObrasAtivas}</div>
             </div>
-            <div style={{ flex: 1, background: "rgba(255,255,255,0.15)", borderRadius: 8, padding: 8, textAlign: "center" }}>
-              <div style={{ fontSize: 10, opacity: 0.85 }}>📊 Rateio por obra</div>
-              <div style={{ fontSize: 16, fontWeight: 900, color: GOLD }}>R$ {rateioPorObra.toFixed(2)}</div>
+            <div>
+              <div style={{ fontSize: 9.5, letterSpacing: "0.08em", textTransform: "uppercase", color: T.texto3, fontWeight: 700, marginBottom: 3 }}>Rateio por obra</div>
+              <div style={{ fontSize: 17, fontWeight: 700, color: T.titulo, fontVariantNumeric: "tabular-nums" }}><span style={{ fontSize: 11.5, fontWeight: 600, color: T.texto2 }}>R$ </span>{rateioPorObra.toFixed(2)}</div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <Btn label="➕ Adicionar Funcionário do Escritório" color={NAVY} onClick={abrirNovo} style={{ marginBottom: 12 }} />
+        <Btn label="+ Adicionar funcionário do escritório" color={ACAO} onClick={abrirNovo} style={{ marginBottom: 12 }} />
 
         {/* LISTA */}
         {funcEscritorio.length === 0 ? (
@@ -288,23 +322,22 @@ export function TelaEscritorio({ obras, funcEscritorio, onBack, onAdd, onEditar,
             icon="📐"
             titulo="Nenhum funcionário do escritório"
             subtitulo="Cadastre engenheiros, mestres de obra, encarregados administrativos. Custos são rateados entre as obras ativas."
-            cor="#7c3aed"
+            cor="#555b61"
           />
         ) : funcEscritorio.map(f => (
-          <div key={f.id} style={{ background: T.superficie, borderRadius: 12, padding: "12px 14px", marginBottom: 8, boxShadow: T.sombra, borderLeft: `4px solid ${f.ativo ? "#7c3aed" : T.desabilitado}`, opacity: f.ativo ? 1 : 0.6 }}>
+          <div key={f.id} style={{ background: T.superficie, borderRadius: 12, padding: "12px 16px", marginBottom: 8, border: `1px solid ${T.borda}`, boxShadow: T.sombra, opacity: f.ativo ? 1 : 0.6 }}>
             <div style={{ display: "flex", alignItems: "center" }}>
-              <div style={{ fontSize: 32, marginRight: 12 }}>📐</div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 700, color: T.titulo, fontSize: 14 }}>{f.nome}{!f.ativo && <span style={{ fontSize: 10, color: T.texto2, marginLeft: 6 }}>(inativo)</span>}</div>
                 <div style={{ fontSize: 11, color: T.texto2 }}>{f.cargo || "—"}</div>
-                <div style={{ fontSize: 12, color: GREEN, fontWeight: 700, marginTop: 4 }}>R$ {(parseFloat(f.salarioMensal) || 0).toFixed(2)}/mês</div>
+                <div style={{ fontSize: 13.5, color: T.titulo, fontWeight: 700, marginTop: 5, fontVariantNumeric: "tabular-nums" }}><span style={{ fontSize: 11, fontWeight: 600, color: T.texto2 }}>R$ </span>{(parseFloat(f.salarioMensal) || 0).toFixed(2)}<span style={{ fontSize: 11, fontWeight: 600, color: T.texto2 }}> / mês</span></div>
                 {f.ativo && numObrasAtivas > 0 && (
                   <div style={{ fontSize: 10, color: T.texto2, marginTop: 2, fontStyle: "italic" }}>
                     → R$ {((parseFloat(f.salarioMensal) || 0) / numObrasAtivas).toFixed(2)} por obra ativa
                   </div>
                 )}
               </div>
-              <button onClick={() => abrirEdit(f)} style={{ background: "none", border: "none", color: BLUE, fontSize: 18, cursor: "pointer" }}>✏️</button>
+              <button title="Editar" className="km-botao-icone" onClick={() => abrirEdit(f)} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0 }}><IconeLapis /></button>
             </div>
           </div>
         ))}
@@ -316,7 +349,7 @@ export function TelaEscritorio({ obras, funcEscritorio, onBack, onAdd, onEditar,
         <input value={form.nome} onChange={e => set("nome", e.target.value)} placeholder="Ex: Mozart" style={inputS} />
         <label style={labelS}>Cargo / Função</label>
         <input value={form.cargo} onChange={e => set("cargo", e.target.value)} placeholder="Ex: Engenheiro Orçamentista" style={inputS} />
-        <label style={labelS}>💰 Salário mensal (R$)</label>
+        <label style={labelS}>Salário mensal (R$)</label>
         <input value={form.salarioMensal} onChange={e => set("salarioMensal", e.target.value)} type="number" placeholder="Ex: 5000" style={inputS} />
         <label style={labelS}>Data de Admissão</label>
         <input value={form.dataAdmissao} onChange={e => set("dataAdmissao", e.target.value)} type="date" style={dateS} />
@@ -328,9 +361,9 @@ export function TelaEscritorio({ obras, funcEscritorio, onBack, onAdd, onEditar,
           <div style={{ fontSize: 10, color: T.texto2, marginTop: 4, marginLeft: 26 }}>Desmarque se ele estiver de férias ou afastado.</div>
         </div>
         {editandoId && (
-          <button onClick={() => { confirmar(`Remover ${form.nome}?`, () => { onRemover(editandoId); setModal(false); }) }} style={{ width: "100%", padding: 10, background: T.erroFundo, color: RED, border: `1px solid ${RED}33`, borderRadius: 10, fontWeight: 700, cursor: "pointer", fontSize: 12, marginBottom: 8 }}>🗑️ Excluir</button>
+          <button onClick={() => { confirmar(`Remover ${form.nome}?`, () => { onRemover(editandoId); setModal(false); }) }} style={{ width: "100%", padding: 10, background: T.erroFundo, color: T.erroTexto, border: `1px solid ${T.erroBorda}`, borderRadius: 10, fontWeight: 700, cursor: "pointer", fontSize: 12, marginBottom: 8 }}><IconeLixeira tam={14} /> Excluir</button>
         )}
-        <Btn label="💾 SALVAR" color={GREEN} onClick={salvar} />
+        <Btn label="Salvar" color={ACAO} onClick={salvar} />
       </Modal>
     </div>
   );
@@ -343,7 +376,7 @@ export function TelaEscritorio({ obras, funcEscritorio, onBack, onAdd, onEditar,
    ACESSOS DO APP — Gerenciar usuários (gestor cria/edita/deleta lançadores)
 ════════════════════════════════════ */
 
-export function TelaAjuda({ empresa, onBack }) {
+export function TelaAjuda({ empresa, onBack, onTutoriais }) {
   const [abertos, setAbertos] = useState({});
   const [aba, setAba] = useState("sobre"); // "sobre" | "faq" | "termos" | "lgpd"
 
@@ -414,58 +447,66 @@ export function TelaAjuda({ empresa, onBack }) {
       <KMHeader title="Ajuda & Suporte" sub="FAQ, Termos e Contato" onBack={onBack} />
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
 
+        {onTutoriais && (
+          <button type="button" onClick={onTutoriais} style={{ display: "flex", alignItems: "center", gap: 14, width: "100%", textAlign: "left", background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 14, padding: "14px 18px", marginBottom: 14, boxShadow: T.sombra, cursor: "pointer", fontFamily: "inherit", color: T.titulo }}>
+            <Icone nome="circle-play" tamanho={26} cor={ACAO} />
+            <span style={{ flex: 1 }}>
+              <span style={{ display: "block", fontSize: 14.5, fontWeight: 700 }}>Tutoriais em vídeo e tour do app</span>
+              <span style={{ display: "block", fontSize: 12.5, color: T.texto2, marginTop: 2, lineHeight: 1.45 }}>Um vídeo curto para cada tela, com narração e legenda.</span>
+            </span>
+            <Icone nome="chevron-right" tamanho={18} cor={T.texto3} />
+          </button>
+        )}
+
         {/* CARD CONTATO RÁPIDO */}
         <div style={{
-          background: `linear-gradient(135deg, ${GREEN} 0%, #15803d 100%)`,
-          color: "#fff",
+          background: T.superficie,
+          border: `1px solid ${T.borda}`,
           borderRadius: 14,
-          padding: 16,
+          padding: 18,
           marginBottom: 14,
-          boxShadow: "0 4px 16px rgba(22,163,74,0.25)",
+          boxShadow: T.sombra,
         }}>
-          <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>💬 Precisa de ajuda agora?</div>
-          <div style={{ fontSize: 11, opacity: 0.95, marginBottom: 12, lineHeight: 1.5 }}>
+          <div style={{ fontFamily: DISPLAY_FONT, fontSize: 16, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, marginBottom: 6 }}>Precisa de ajuda agora?</div>
+          <div style={{ fontSize: 12.5, color: T.texto2, marginBottom: 14, lineHeight: 1.6 }}>
             Entre em contato pelos canais oficiais da KM Consultoria. Atendimento de segunda a sexta, das 8h às 18h.
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <a href={wppUrl} target="_blank" rel="noopener noreferrer" style={{
               flex: "1 1 130px",
-              background: "rgba(255,255,255,0.18)",
-              color: "#fff",
-              border: "1px solid rgba(255,255,255,0.3)",
+              background: T.superficie2,
+              color: T.titulo,
+              border: `1px solid ${T.borda}`,
               borderRadius: 10,
               padding: "10px 12px",
               fontSize: 12,
               fontWeight: 700,
               textDecoration: "none",
               textAlign: "center",
-              backdropFilter: "blur(6px)",
             }}>💬 WhatsApp</a>
             <a href="mailto:kvmprojetos@gmail.com?subject=Suporte%20KMZERO" style={{
               flex: "1 1 130px",
-              background: "rgba(255,255,255,0.18)",
-              color: "#fff",
-              border: "1px solid rgba(255,255,255,0.3)",
+              background: T.superficie2,
+              color: T.titulo,
+              border: `1px solid ${T.borda}`,
               borderRadius: 10,
               padding: "10px 12px",
               fontSize: 12,
               fontWeight: 700,
               textDecoration: "none",
               textAlign: "center",
-              backdropFilter: "blur(6px)",
             }}>✉️ E-mail</a>
             <a href="https://instagram.com/km_engenharias" target="_blank" rel="noopener noreferrer" style={{
               flex: "1 1 130px",
-              background: "rgba(255,255,255,0.18)",
-              color: "#fff",
-              border: "1px solid rgba(255,255,255,0.3)",
+              background: T.superficie2,
+              color: T.titulo,
+              border: `1px solid ${T.borda}`,
               borderRadius: 10,
               padding: "10px 12px",
               fontSize: 12,
               fontWeight: 700,
               textDecoration: "none",
               textAlign: "center",
-              backdropFilter: "blur(6px)",
             }}>📷 Instagram</a>
           </div>
           <div style={{ fontSize: 10, opacity: 0.85, marginTop: 10, textAlign: "center" }}>
@@ -476,10 +517,10 @@ export function TelaAjuda({ empresa, onBack }) {
         {/* ABAS */}
         <div style={{ display: "flex", gap: 6, marginBottom: 12, flexWrap: "wrap" }}>
           {[
-            { k: "sobre", l: "ℹ️ Sobre", c: "#0F2151" },
-            { k: "faq", l: "🆘 Perguntas", c: "#16a34a" },
-            { k: "termos", l: "📄 Termos", c: "#0891b2" },
-            { k: "lgpd", l: "🔒 LGPD", c: "#7c3aed" },
+            { k: "sobre", l: "ℹ️ Sobre", c: "#1b1b1b" },
+            { k: "faq", l: "🆘 Perguntas", c: "#009246" },
+            { k: "termos", l: "📄 Termos", c: "#007a3a" },
+            { k: "lgpd", l: "🔒 LGPD", c: "#555b61" },
           ].map(t => (
             <button
               key={t.k}
@@ -505,7 +546,7 @@ export function TelaAjuda({ empresa, onBack }) {
           <div style={{ background: T.superficie, borderRadius: 14, padding: 0, overflow: "hidden", boxShadow: T.sombra }}>
             {/* Header navy com logo */}
             <div style={{
-              background: "linear-gradient(135deg, #0F2151 0%, #1e3a8a 100%)",
+              background: "linear-gradient(135deg, #1b1b1b 0%, #2a2f33 100%)",
               padding: "24px 20px",
               textAlign: "center",
               color: "#fff",
@@ -513,7 +554,7 @@ export function TelaAjuda({ empresa, onBack }) {
               <div style={{ fontSize: 11, opacity: 0.7, letterSpacing: 3, fontWeight: 700, marginBottom: 6 }}>
                 🏗️ GESTÃO DE OBRAS
               </div>
-              <div style={{ fontSize: 42, fontWeight: 900, letterSpacing: -1.5 }}>
+              <div style={{ fontSize: 42, fontWeight: 800, letterSpacing: -1.5 }}>
                 <span style={{ color: "#fff" }}>KM</span>
                 <span style={{ color: GOLD }}>ZERO</span>
               </div>
@@ -531,10 +572,10 @@ export function TelaAjuda({ empresa, onBack }) {
               <div style={{ display: "flex", gap: 14, alignItems: "flex-start", marginBottom: 14 }}>
                 <div style={{
                   width: 60, height: 60, borderRadius: 30,
-                  background: "linear-gradient(135deg, #F5A623, #FFC857)",
+                  background: T.superficie2,
+                  border: `1px solid ${T.borda}`,
                   display: "flex", alignItems: "center", justifyContent: "center",
-                  fontSize: 28, flexShrink: 0,
-                  boxShadow: "0 4px 14px rgba(245,166,35,0.4)",
+                  fontSize: 26, flexShrink: 0,
                 }}>👷</div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 15, fontWeight: 800, color: T.titulo }}>
@@ -609,7 +650,7 @@ export function TelaAjuda({ empresa, onBack }) {
                 <a href="https://wa.me/5528999258172?text=Olá! Vim do app KMZERO." target="_blank" rel="noopener noreferrer" style={{ color: GREEN, textDecoration: "none", fontWeight: 700 }}>
                   💬 WhatsApp (28) 99925-8172
                 </a>
-                <a href="mailto:kvmprojetos@gmail.com?subject=Contato KMZERO" style={{ color: "#0891b2", textDecoration: "none", fontWeight: 700 }}>
+                <a href="mailto:kvmprojetos@gmail.com?subject=Contato KMZERO" style={{ color: "#007a3a", textDecoration: "none", fontWeight: 700 }}>
                   ✉️ kvmprojetos@gmail.com
                 </a>
                 <a href="https://instagram.com/km_engenharias" target="_blank" rel="noopener noreferrer" style={{ color: "#E4405F", textDecoration: "none", fontWeight: 700 }}>
@@ -627,7 +668,7 @@ export function TelaAjuda({ empresa, onBack }) {
               color: T.texto3,
               borderTop: `1px solid ${T.borda}`,
             }}>
-              <div style={{ fontWeight: 700, color: T.texto2, letterSpacing: 1 }}>KMZERO · Versão 1.0 · Maio/2026</div>
+              <div style={{ fontWeight: 700, color: T.texto2, letterSpacing: 1 }}>KMZERO · Versão {VERSAO}</div>
               <div style={{ marginTop: 4 }}>© 2026 KM Consultoria · CNPJ 60.368.233/0001-73</div>
               <div style={{ marginTop: 4 }}>Alegre · ES · Brasil</div>
             </div>
@@ -750,12 +791,17 @@ export function TelaAjuda({ empresa, onBack }) {
             <div style={{ fontSize: 12, color: T.texto, lineHeight: 1.7 }}>
               <p style={{ marginTop: 0 }}>
                 <b>Controlador dos dados</b><br/>
-                KM CONSULTORIA, ASSESSORIA E SERVIÇOS DE ENGENHARIA LTDA · CNPJ 60.368.233/0001-73 · R. Pastor da Silva Colares, 148 — Guararema, Alegre-ES.
+                KM CONSULTORIA, ASSESSORIA E SERVIÇOS DE ENGENHARIA LTDA · CNPJ 60.368.233/0001-73 · R. Pastor da Silva Colares, 148 — Guararema, Alegre-ES. É a controladora dos dados das contas de acesso ao aplicativo. Os dados que cada empresa cliente cadastra sobre a própria equipe e as próprias obras são dela: a empresa é a controladora desses dados, e a KM CONSULTORIA atua como operadora, tratando-os apenas para prestar o serviço.
               </p>
 
               <p>
                 <b>Quais dados coletamos</b><br/>
-                Para funcionamento do aplicativo, coletamos: nome, e-mail e foto de perfil da conta Google de gestor e encarregados (nunca a senha, que fica só no Google); dados de trabalhadores cadastrados pelo gestor (nome, CPF, função, salário, fotos); dados das obras (localização, fotos, RDOs); dados de pedidos e fornecedores. Não coletamos dados sensíveis (saúde, biometria, opinião política) sem consentimento expresso.
+                Da conta de acesso: nome, e-mail e foto de perfil da conta Google (nunca a senha, que fica só no Google). Dos trabalhadores, cadastrados pela empresa: nome, CPF, RG, CTPS e PIS, data de nascimento, telefone, e-mail, endereço, estado civil, naturalidade, filiação, contato de emergência (nome, parentesco e telefone), função, salário ou diária, dados bancários e chave PIX, convênio de saúde, tipo sanguíneo e alergias ou condições médicas (esses três, opcionais), e fotos. Do dia a dia: presenças, faltas e atestados, adiantamentos, RDOs com fotos, pedidos, fornecedores e dados das obras. No registro de presença, o aplicativo pode mostrar na tela a localização do aparelho, se você permitir; ela não é gravada.
+              </p>
+
+              <p>
+                <b>Dados de saúde</b><br/>
+                Atestados, exames ocupacionais (ASO), tipo sanguíneo e alergias ou condições médicas são dados de saúde, que a lei chama de sensíveis. Atestados e ASO são tratados para cumprir obrigações trabalhistas e de saúde e segurança do trabalho (LGPD, art. 11, II, a). Tipo sanguíneo e condições médicas são opcionais no cadastro e servem para o atendimento em caso de acidente (LGPD, art. 11, II, e): o tipo sanguíneo sai impresso no crachá, e as condições médicas, na ficha cadastral. O acesso a esses dados segue as áreas de cada pessoa no aplicativo. Não coletamos biometria nem dados sobre origem racial, religião ou opinião política.
               </p>
 
               <p>
@@ -765,27 +811,27 @@ export function TelaAjuda({ empresa, onBack }) {
 
               <p>
                 <b>Onde os dados ficam</b><br/>
-                Os dados ficam armazenados localmente no aparelho do usuário e, quando autenticado pelo Firebase, em servidores do Google Cloud. O aplicativo não armazena senhas: a autenticação é feita pelo Google.
+                Na nuvem, em servidores do Google Cloud (Firebase); as funções do servidor do aplicativo rodam na Vercel. No aparelho, uma cópia fica no armazenamento do navegador para o aplicativo funcionar sem internet — sem criptografia própria, por isso proteja o aparelho com bloqueio de tela. Quando o acesso de alguém é desativado, o aplicativo apaga a cópia daquele aparelho assim que percebe a mudança; fica ali só o que ainda não chegou à nuvem e as fotos e os anexos que existem apenas naquele aparelho, para a empresa não perdê-los. O aplicativo não armazena senhas: o login é feito pelo Google.
               </p>
 
               <p>
                 <b>Compartilhamento com terceiros</b><br/>
-                Compartilhamos dados apenas com o Google (Firebase) para autenticação e armazenamento em nuvem. O Google segue rigorosos padrões de segurança e LGPD. Não há outros compartilhamentos.
+                Usamos três fornecedores, só para prestar o serviço: o Google (Firebase), para login, banco de dados, arquivos e notificações; a Vercel, para hospedar o aplicativo e as funções do servidor; e a Groq, apenas quando alguém usa o assistente de obras ou o diário com inteligência artificial e autoriza o envio naquela tela — vão o relato digitado ou os dados da obra necessários à resposta (nome, situação, cronograma, pedidos), não os cadastros de trabalhadores. No ditado por voz, quem converte o áudio em texto é o serviço de fala do próprio navegador. Esses fornecedores podem processar dados fora do Brasil. Não vendemos dados e não os usamos para publicidade.
               </p>
 
               <p>
                 <b>Seus direitos como titular</b><br/>
-                Você pode, a qualquer momento: solicitar confirmação dos dados que temos sobre você; pedir acesso aos seus dados; corrigir dados incompletos ou incorretos; solicitar exclusão de seus dados; revogar consentimento. Para exercer qualquer direito, escreva para kvmprojetos@gmail.com.
+                Você pode pedir confirmação de que tratamos seus dados, acesso, correção, anonimização ou eliminação, portabilidade, informação sobre compartilhamentos e revogação de consentimento. Se você é trabalhador de uma empresa cliente, faça o pedido à empresa empregadora — ela é a controladora desses dados — e nós a apoiamos no atendimento. Nos demais casos, escreva para kvmprojetos@gmail.com.
               </p>
 
               <p>
                 <b>Tempo de armazenamento</b><br/>
-                Mantemos seus dados enquanto sua conta estiver ativa. Após a exclusão da conta, os dados são removidos em até 30 dias, exceto quando houver obrigação legal de retenção (por exemplo, registros trabalhistas e fiscais conforme legislação aplicável).
+                Os dados ficam enquanto a empresa usar o aplicativo. Para excluir uma foto, o escritório a apaga na Galeria, também a pedido de quem a enviou: ela sai da nuvem e de todos os aparelhos. Para excluir a empresa inteira, o dono pede pelo e-mail kvmprojetos@gmail.com: confirmado o pedido, apagamos obras, equipe, lançamentos, fotos, backups do servidor e os acessos de todas as pessoas, e o identificador da empresa nunca é reaproveitado. Cópias de segurança internas dos fornecedores seguem os prazos de exclusão deles. Registros trabalhistas e fiscais têm prazos legais de guarda, que são obrigação da empresa empregadora: por isso pedimos que ela baixe o backup antes da exclusão.
               </p>
 
               <p>
                 <b>Segurança</b><br/>
-                Utilizamos criptografia, autenticação segura e controle de acesso para proteger seus dados. Mesmo assim, nenhum sistema é 100% seguro. Em caso de incidente, comunicamos os titulares afetados conforme exige a LGPD.
+                Usamos conexão criptografada (HTTPS), criptografia dos dados guardados nos servidores do Google, login pela conta Google e controle de acesso por áreas, conferido também no servidor. A cópia no aparelho não tem criptografia própria (veja “Onde os dados ficam”). Nenhum sistema é 100% seguro; em caso de incidente que possa trazer risco aos titulares, comunicamos a ANPD e os afetados, como exige a LGPD.
               </p>
 
               <p>
@@ -804,7 +850,7 @@ export function TelaAjuda({ empresa, onBack }) {
         {/* Versão do app */}
         <div style={{ marginTop: 18, textAlign: "center" }}>
           <div style={{ fontSize: 10, color: T.texto3, lineHeight: 1.6 }}>
-            <div><b>KMZERO</b> · Versão 1.0.0 · Atualizado em maio/2026</div>
+            <div><b>KMZERO</b> · Versão {VERSAO}</div>
             <div style={{ marginTop: 2 }}>© 2026 KM Consultoria · Engenharia Civil</div>
             <div style={{ marginTop: 2 }}>Alegre-ES · CNPJ 60.368.233/0001-73</div>
           </div>
@@ -817,8 +863,11 @@ export function TelaAjuda({ empresa, onBack }) {
 
 
 export function TelaConfigEmpresa({ empresa, onSave, onBack }) {
-  const [form, setForm] = useState(empresa);
-  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  // Só o que foi mexido aqui. O resto acompanha a nuvem: o Salvar não devolve por cima o que outro aparelho mudou com a tela aberta
+  const [mudou, setMudou] = useState({});
+  const form = { ...empresa, ...mudou };
+  const set = (k, v) => setMudou(m => ({ ...m, [k]: v }));
+  const { preparando, prepararFoto } = useFotoDoFormulario(set);
   const [salvo, setSalvo] = useState(false);
 
   // Preços de alimentação: mesmas chaves que presenca.jsx / rdo.jsx leem via precoAlim(). Vazio grava null (= sem preço, nunca inventa valor).
@@ -828,15 +877,31 @@ export function TelaConfigEmpresa({ empresa, onSave, onBack }) {
     { k: "valorMarmita",   l: "Marmita / almoço (R$)" },
     { k: "valorLanche",    l: "Lanche (R$)" },
   ];
+  // Hora extra na folha: desligada por padrão. Enquanto a empresa não ligar, a folha paga
+  // como sempre pagou — ninguém tem o salário alterado por uma versão nova do app.
+  // Os números em branco voltam a null e lib/folha.js usa HE_PADRAO (9h, 8h na sexta, 50%).
+  const CAMPOS_HE = [
+    { k: "heHorasDia",   l: "Jornada normal, seg–qui (horas)", ph: "9" },
+    { k: "heHorasSexta", l: "Jornada normal, sexta (horas)",      ph: "8" },
+    { k: "heAdicional",  l: "Adicional de hora extra (%)",        ph: "50" },
+  ];
   const normalizarPrecos = (f) => {
     const n = { ...f };
-    CAMPOS_PRECO_ALIM.forEach(({ k }) => {
+    [...CAMPOS_PRECO_ALIM, ...CAMPOS_HE].forEach(({ k }) => {
+      if (!(k in n)) return;
       const v = n[k];
       if (v === undefined || v === null || v === "") { n[k] = null; return; }
       const num = typeof v === "number" ? v : parseFloat(String(v).replace(",", "."));
       n[k] = Number.isFinite(num) && num >= 0 ? num : null;
     });
     return n;
+  };
+  const salvar = () => {
+    if (form.heAutomatica === true && form.heDesde && form.heDesde < "2020-01-01") { alert("⚠️ Confira a data de início da hora extra."); return; }
+    onSave(normalizarPrecos(mudou));
+    setMudou({});
+    setSalvo(true);
+    setTimeout(() => setSalvo(false), 2500);
   };
 
   return (
@@ -856,9 +921,9 @@ export function TelaConfigEmpresa({ empresa, onSave, onBack }) {
           <input value={form.email} onChange={e => set("email", e.target.value)} style={inputS} />
           <label style={labelS}>Telefone</label>
           <input value={form.telefone} onChange={e => set("telefone", e.target.value)} style={inputS} />
-          <label style={labelS}>📍 Endereço</label>
+          <label style={labelS}>Endereço</label>
           <input value={form.endereco || ""} onChange={e => set("endereco", e.target.value)} placeholder="Rua, número, bairro, cidade-UF" style={inputS} />
-          <label style={labelS}>📷 Instagram</label>
+          <label style={labelS}>Instagram</label>
           <input
             value={form.instagram || ""}
             onChange={e => set("instagram", e.target.value.replace(/^@/, ""))}
@@ -875,7 +940,7 @@ export function TelaConfigEmpresa({ empresa, onSave, onBack }) {
                 alignItems: "center",
                 gap: 4,
                 fontSize: 11,
-                color: BLUE,
+                color: T.acento,
                 textDecoration: "none",
                 marginTop: -8,
                 marginBottom: 8,
@@ -909,6 +974,42 @@ export function TelaConfigEmpresa({ empresa, onSave, onBack }) {
           </div>
 
           <div style={{ marginTop: 18, paddingTop: 14, borderTop: `2px solid ${T.borda}` }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: T.titulo, marginBottom: 4 }}>⏱️ Hora extra na folha</div>
+            <div style={{ fontSize: 11, color: T.texto2, marginBottom: 12 }}>
+              As horas que o encarregado lança no fechamento do dia passam a somar no valor da folha.
+              Desligado, a folha paga só pelos dias (como sempre). A ficha de cada colaborador pode abrir exceção.
+            </div>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", marginBottom: 12, fontSize: 13, fontWeight: 700, color: T.titulo }}>
+              <input type="checkbox" checked={form.heAutomatica === true} onChange={e => { set("heAutomatica", e.target.checked); if (e.target.checked) set("heDesde", (empresa?.heAutomatica === true && empresa.heDesde) || dataLocalIso()); }} style={{ width: 18, height: 18, cursor: "pointer" }} />
+              Somar hora extra no valor da folha
+            </label>
+            {form.heAutomatica === true && (
+              <div>
+                <label style={labelS}>Contar a partir de</label>
+                <input type="date" value={form.heDesde || ""} onChange={e => e.target.value && set("heDesde", e.target.value)} style={dateS} />
+                <div style={{ fontSize: 11, color: T.texto2, marginTop: -4, marginBottom: 10, lineHeight: 1.4 }}>
+                  Os dias anteriores continuam pagos só pelo dia. Neles o app gravava 9h (8h na sexta) para todos, sem ninguém digitar: só volte a data se as horas lançadas estiverem conferidas.
+                </div>
+              </div>
+            )}
+            {form.heAutomatica === true && CAMPOS_HE.map(({ k, l, ph }) => (
+              <div key={k}>
+                <label style={labelS}>{l}</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  inputMode="decimal"
+                  value={form[k] === undefined || form[k] === null ? "" : form[k]}
+                  onChange={e => set(k, e.target.value)}
+                  placeholder={`Em branco = ${ph}`}
+                  style={inputS}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div style={{ marginTop: 18, paddingTop: 14, borderTop: `2px solid ${T.borda}` }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: T.titulo, marginBottom: 4 }}>🏢 Logomarca da Empresa</div>
             <div style={{ fontSize: 11, color: T.texto2, marginBottom: 12 }}>
               A logo aparece nos cabeçalhos dos relatórios (RDO, pedidos, folha) ao lado da identidade KMZERO. Use uma imagem PNG ou JPG, de preferência com fundo transparente.
@@ -921,9 +1022,9 @@ export function TelaConfigEmpresa({ empresa, onSave, onBack }) {
                 </div>
                 <button
                   onClick={() => set("logoBase64", "")}
-                  style={{ width: "100%", padding: 10, background: T.erroFundo, color: RED, border: "1px solid " + RED + "55", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                  style={{ width: "100%", padding: 10, background: T.erroFundo, color: T.erroTexto, border: `1px solid ${T.erroBorda}`, borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
                 >
-                  🗑️ Remover logomarca
+                  <IconeLixeira tam={14} /> Remover logomarca
                 </button>
               </div>
             ) : (
@@ -946,15 +1047,13 @@ export function TelaConfigEmpresa({ empresa, onSave, onBack }) {
                   return;
                 }
                 // logo fica pequena (512 px); PNG com transparência continua PNG
-                reduzirImagem(file, { ladoMax: 512, manterPng: true })
-                  .then(dataUrl => set("logoBase64", dataUrl))
-                  .catch(() => alert("Não foi possível ler a imagem. Tente outro arquivo."));
+                prepararFoto("logoBase64", file, { ladoMax: 512, manterPng: true });
               }}
               style={{ ...inputS, padding: 8 }}
             />
           </div>
 
-          <Btn label="💾 SALVAR" color={GREEN} onClick={() => { const f = normalizarPrecos(form); setForm(f); onSave(f); setSalvo(true); setTimeout(() => setSalvo(false), 2500); }} style={{ marginTop: 16 }} />
+          <Btn label={preparando ? ROTULO_PREPARANDO : "Salvar"} color={ACAO} disabled={preparando} onClick={salvar} style={{ marginTop: 16 }} />
           {salvo && <div style={{ background: T.sucessoFundo, color: GREEN, borderRadius: 8, padding: "8px 12px", fontSize: 13, marginTop: 8, textAlign: "center", fontWeight: 600 }}>✅ Salvo!</div>}
         </div>
       </div>
@@ -1038,15 +1137,15 @@ export function TelaDiagnostico({ onNav, onBack }) {
 
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
           <div style={{ flex: 1, background: GREEN, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{okCount}</div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>{okCount}</div>
             <div style={{ fontSize: 10 }}>Funcionando</div>
           </div>
           <div style={{ flex: 1, background: RED, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{erroCount}</div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>{erroCount}</div>
             <div style={{ fontSize: 10 }}>Com problema</div>
           </div>
           <div style={{ flex: 1, background: T.texto3, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{restantes}</div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>{restantes}</div>
             <div style={{ fontSize: 10 }}>Não testado</div>
           </div>
         </div>
@@ -1101,35 +1200,65 @@ export function TelaDiagnostico({ onNav, onBack }) {
    Gestor anexa qualquer tipo, encarregado anexa fotos e atestados
 ══════════════════════════════════════════════════════ */
 export const CATEGORIAS_ANEXO_GESTOR = [
-  { id: "projetos", label: "Projetos", icon: "📐", cor: "#0891b2" },
-  { id: "contratos", label: "Contratos", icon: "📋", cor: "#7c3aed" },
-  { id: "art_rrt", label: "ART/RRT", icon: "📜", cor: "#dc2626" },
-  { id: "planilhas", label: "Planilhas/Orçamentos", icon: "📊", cor: "#16a34a" },
-  { id: "licencas", label: "Licenças/Alvarás", icon: "🏛️", cor: "#ca8a04" },
-  { id: "memoriais", label: "Memoriais Descritivos", icon: "📝", cor: "#475569" },
-  { id: "diario_oficial", label: "Diário Oficial", icon: "📰", cor: "#334155" },
-  { id: "outros_gestor", label: "Outros (Gestor)", icon: "📁", cor: "#6b7280" },
+  { id: "projetos", label: "Projetos", icon: "📐", cor: "#007a3a" },
+  { id: "contratos", label: "Contratos", icon: "📋", cor: "#555b61" },
+  { id: "art_rrt", label: "ART/RRT", icon: "📜", cor: "#ce2b37" },
+  { id: "planilhas", label: "Planilhas/Orçamentos", icon: "📊", cor: "#009246" },
+  { id: "licencas", label: "Licenças/Alvarás", icon: "🏛️", cor: "#9a5b00" },
+  { id: "memoriais", label: "Memoriais Descritivos", icon: "📝", cor: "#555b61" },
+  { id: "diario_oficial", label: "Diário Oficial", icon: "📰", cor: "#454b51" },
+  { id: "outros_gestor", label: "Outros (Gestor)", icon: "📁", cor: "#6c7278" },
 ];
 
 export const CATEGORIAS_ANEXO_ENCARREGADO = [
-  { id: "fotos_extras", label: "Fotos Extras", icon: "📷", cor: "#0891b2" },
-  { id: "atestados", label: "Atestados Médicos", icon: "🏥", cor: "#dc2626" },
-  { id: "notas_fiscais", label: "Notas Fiscais", icon: "🧾", cor: "#16a34a" },
-  { id: "comprovantes", label: "Comprovantes", icon: "📑", cor: "#7c3aed" },
+  { id: "fotos_extras", label: "Fotos Extras", icon: "📷", cor: "#007a3a" },
+  { id: "atestados", label: "Atestados Médicos", icon: "🏥", cor: "#ce2b37" },
+  { id: "notas_fiscais", label: "Notas Fiscais", icon: "🧾", cor: "#009246" },
+  { id: "comprovantes", label: "Comprovantes", icon: "📑", cor: "#555b61" },
 ];
 
 
-export function TelaZerarTudo({ onBack, onZerar, onResetTotal }) {
+/* "Reset Total" prometia apagar "obras, trabalhadores, acessos, empresa, TUDO" e só limpava
+   o localStorage DESTE aparelho: com a nuvem ativa, tudo voltava na recarga. Quem usava
+   para apagar os dados achava que tinha apagado. Agora, com a nuvem:
+     - o dono exclui a empresa de verdade (api/excluir-empresa), depois de baixar o backup;
+     - quem não é o dono vê a opção desligada, com o motivo.
+   Sem nuvem (demonstração), continua sendo a limpeza do aparelho, e o texto diz isso. */
+export function TelaZerarTudo({ onBack, onZerar, onResetTotal, nuvem = false, ehDono = false, nomeEmpresa = "", onExcluirEmpresa }) {
   const [etapa, setEtapa] = useState(0); // 0=escolher modo, 1=aviso lancamentos, 2=digitar senha lancamentos, 3=aviso total, 4=digitar senha total
   const [senhaDigit, setSenhaDigit] = useState("");
   const [erro, setErro] = useState("");
+  const [backupOk, setBackupOk] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+  const nomeConfirmacao = (nomeEmpresa || "").trim() || "EXCLUIR";
 
-  const confirmarLancamentos = () => {
-    if (senhaDigit.trim().toUpperCase() === "ZERAR") {
-      onZerar();
-    } else {
-      setErro("❌ Digite ZERAR para confirmar");
+  const excluirEmpresa = async () => {
+    if (normalizarConfirmacao(senhaDigit) !== normalizarConfirmacao(nomeConfirmacao)) {
+      setErro(`❌ Digite exatamente: ${nomeConfirmacao}`);
+      return;
     }
+    if (!onExcluirEmpresa) return;
+    setExcluindo(true);
+    const r = await onExcluirEmpresa(senhaDigit);
+    if (!r?.ok) { setErro("❌ " + (r?.erro || "Não foi possível excluir a empresa.")); setExcluindo(false); }
+  };
+
+  // Com a nuvem, apaga para a equipe inteira: confirma com o NOME da empresa (quem administra mais
+  // de uma vê em qual está) e só o dono pode, porque a cópia de segurança de antes é dele.
+  const palavraLancamentos = nuvem ? ((nomeEmpresa || "").trim() || "ZERAR") : "ZERAR";
+  const podeLancamentos = !nuvem || ehDono;
+  const [apagando, setApagando] = useState(false);
+  const confirmarLancamentos = async () => {
+    if (apagando || !podeLancamentos) return;
+    if (normalizarConfirmacao(senhaDigit) !== normalizarConfirmacao(palavraLancamentos)) {
+      setErro(`❌ Digite exatamente: ${palavraLancamentos}`);
+      return;
+    }
+    setErro("");
+    setApagando(true); // com a nuvem, espera ela confirmar: só então a tela diz que apagou
+    const r = await onZerar();
+    setApagando(false);
+    if (r && !r.ok) setErro("❌ " + (r.erro || "Não foi possível apagar os lançamentos."));
   };
 
   const confirmarTotal = () => {
@@ -1142,7 +1271,7 @@ export function TelaZerarTudo({ onBack, onZerar, onResetTotal }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-      <KMHeader title="🧹 Limpar Dados" sub="Escolher o que apagar" onBack={onBack} />
+      <KMHeader title="Limpar Dados" sub="Escolher o que apagar" onBack={onBack} />
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 18 }}>
 
         {/* ETAPA 0: ESCOLHA */}
@@ -1153,33 +1282,48 @@ export function TelaZerarTudo({ onBack, onZerar, onResetTotal }) {
             </div>
 
             {/* Opção 1: Lançamentos */}
-            <button onClick={() => setEtapa(1)} style={{ width: "100%", textAlign: "left", padding: 16, background: T.superficie, border: `2px solid ${ORANGE}`, borderRadius: 14, cursor: "pointer", marginBottom: 12 }}>
+            <button onClick={() => podeLancamentos && setEtapa(1)} disabled={!podeLancamentos} style={{ width: "100%", textAlign: "left", padding: 16, background: T.superficie, border: `2px solid ${ORANGE}`, borderRadius: 14, cursor: podeLancamentos ? "pointer" : "not-allowed", opacity: podeLancamentos ? 1 : 0.6, marginBottom: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
                 <div style={{ fontSize: 28 }}>🧹</div>
                 <div style={{ fontWeight: 800, color: T.avisoTexto, fontSize: 14 }}>Apagar Lançamentos</div>
               </div>
               <div style={{ fontSize: 11, color: T.avisoTexto, lineHeight: 1.5, marginBottom: 6 }}>
-                Apaga só os dados de movimento (RDOs, pedidos, fotos, presenças, despesas, etc).<br/>
+                Apaga só os dados de movimento (RDOs, pedidos, presenças, despesas, etc). Fotos já enviadas se apagam na Galeria; mensagens continuam.<br/>
                 <b>Com a nuvem ativa, apaga também na nuvem e nos celulares de toda a equipe.</b>
               </div>
-              <div style={{ fontSize: 11, color: T.sucessoTexto, lineHeight: 1.5 }}>
-                ✅ Mantém obras, trabalhadores, acessos, empresa, fornecedores
+              <div style={{ fontSize: 11, color: podeLancamentos ? T.sucessoTexto : T.avisoTexto, lineHeight: 1.5 }}>
+                {podeLancamentos ? "✅ Mantém obras, trabalhadores, acessos, empresa, fornecedores" : "🔒 Só o dono da empresa pode apagar os lançamentos."}
               </div>
             </button>
 
-            {/* Opção 2: Reset Total */}
-            <button onClick={() => setEtapa(3)} style={{ width: "100%", textAlign: "left", padding: 16, background: T.superficie, border: `2px solid ${RED}`, borderRadius: 14, cursor: "pointer", marginBottom: 12 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-                <div style={{ fontSize: 28 }}>💣</div>
-                <div style={{ fontWeight: 800, color: T.erroTexto, fontSize: 14 }}>Reset Total</div>
-              </div>
-              <div style={{ fontSize: 11, color: T.erroTexto, lineHeight: 1.5, marginBottom: 6 }}>
-                <b>APAGA ABSOLUTAMENTE TUDO</b> e deixa o app como se fosse a primeira instalação.
-              </div>
-              <div style={{ fontSize: 11, color: T.erroTexto, lineHeight: 1.5 }}>
-                ⚠️ Apaga: obras, trabalhadores, acessos, empresa, lançamentos, TUDO.
-              </div>
-            </button>
+            {/* Opção 2: com nuvem, excluir a empresa (só o dono); sem nuvem, limpar este aparelho */}
+            {nuvem ? (
+              <button onClick={() => ehDono && setEtapa(3)} disabled={!ehDono} style={{ width: "100%", textAlign: "left", padding: 16, background: T.superficie, border: `2px solid ${RED}`, borderRadius: 14, cursor: ehDono ? "pointer" : "not-allowed", opacity: ehDono ? 1 : 0.6, marginBottom: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+                  <div style={{ fontSize: 28 }}>🗑️</div>
+                  <div style={{ fontWeight: 800, color: T.erroTexto, fontSize: 14 }}>Excluir empresa</div>
+                </div>
+                <div style={{ fontSize: 11, color: T.erroTexto, lineHeight: 1.5, marginBottom: 6 }}>
+                  <b>Apaga a empresa na nuvem e em todos os aparelhos</b>, para sempre: obras, equipe, lançamentos, fotos, backups do servidor e os acessos de todas as pessoas.
+                </div>
+                <div style={{ fontSize: 11, color: T.erroTexto, lineHeight: 1.5 }}>
+                  {ehDono ? "⚠️ Não tem volta. Antes, baixe o backup." : "🔒 Só o dono da empresa pode excluí-la."}
+                </div>
+              </button>
+            ) : (
+              <button onClick={() => setEtapa(3)} style={{ width: "100%", textAlign: "left", padding: 16, background: T.superficie, border: `2px solid ${RED}`, borderRadius: 14, cursor: "pointer", marginBottom: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+                  <div style={{ fontSize: 28 }}>💣</div>
+                  <div style={{ fontWeight: 800, color: T.erroTexto, fontSize: 14 }}>Reset Total deste aparelho</div>
+                </div>
+                <div style={{ fontSize: 11, color: T.erroTexto, lineHeight: 1.5, marginBottom: 6 }}>
+                  <b>Apaga tudo o que está neste aparelho</b> e deixa o app como se fosse a primeira instalação.
+                </div>
+                <div style={{ fontSize: 11, color: T.erroTexto, lineHeight: 1.5 }}>
+                  ⚠️ Apaga: obras, trabalhadores, acessos, empresa, lançamentos, TUDO.
+                </div>
+              </button>
+            )}
 
             <Btn label="Cancelar" color={T.superficie2} text={T.titulo} onClick={onBack} style={{ marginTop: 6, boxShadow: "none" }} />
           </>
@@ -1196,7 +1340,6 @@ export function TelaZerarTudo({ onBack, onZerar, onResetTotal }) {
                 <ul style={{ margin: "8px 0 0 20px", padding: 0, lineHeight: 1.7 }}>
                   <li>RDOs emitidos</li>
                   <li>Pedidos de material</li>
-                  <li>Fotos da galeria</li>
                   <li>Despesas avulsas</li>
                   <li>Histórico de presenças</li>
                   <li>Movimentações</li>
@@ -1204,7 +1347,12 @@ export function TelaZerarTudo({ onBack, onZerar, onResetTotal }) {
                   <li>Anotações do diário</li>
                   <li>Abastecimentos</li>
                   <li>Produtividade</li>
+                  <li>Folhas de pagamento salvas</li>
+                  <li>Recebimentos de material</li>
+                  <li>Manutenções</li>
+                  <li>Transferências de equipamento</li>
                 </ul>
+                {nuvem && <p style={{ margin: "10px 0 0" }}><b>Some do celular de toda a equipe.</b> Antes de apagar, o app guarda uma cópia de tudo na nuvem e confere. Se a cópia falhar, nada é apagado.</p>}
               </div>
             </div>
 
@@ -1212,7 +1360,7 @@ export function TelaZerarTudo({ onBack, onZerar, onResetTotal }) {
               <div style={{ fontSize: 13, fontWeight: 700, color: T.sucessoTexto, marginBottom: 6 }}>✅ NÃO será apagado:</div>
               <ul style={{ margin: "0 0 0 20px", padding: 0, fontSize: 12, color: T.sucessoTexto, lineHeight: 1.6 }}>
                 <li>Obras cadastradas</li>
-                <li>Trabalhadores (folha)</li>
+                <li>Cadastro dos trabalhadores</li>
                 <li>Usuários e acessos (logins)</li>
                 <li>Dados da empresa</li>
                 <li>Fornecedores</li>
@@ -1220,9 +1368,9 @@ export function TelaZerarTudo({ onBack, onZerar, onResetTotal }) {
               </ul>
             </div>
 
-            <Btn label="🧹 Prosseguir com a limpeza" color="#f97316" onClick={() => setEtapa(2)} />
+            <Btn label="Prosseguir com a limpeza" color="#9a5b00" onClick={() => setEtapa(2)} />
 
-            <Btn label="← Voltar" color={T.superficie2} text={T.titulo} onClick={() => setEtapa(0)} style={{ marginTop: 10, boxShadow: "none" }} />
+            <Btn label="Voltar" color={T.superficie2} text={T.titulo} onClick={() => setEtapa(0)} style={{ marginTop: 10, boxShadow: "none" }} />
           </>
         )}
 
@@ -1233,15 +1381,15 @@ export function TelaZerarTudo({ onBack, onZerar, onResetTotal }) {
               <div style={{ fontSize: 32, marginBottom: 8, textAlign: "center" }}>🔐</div>
               <div style={{ fontSize: 16, fontWeight: 800, color: T.avisoTexto, marginBottom: 8, textAlign: "center" }}>Confirmação</div>
               <div style={{ fontSize: 13, color: T.avisoTexto, lineHeight: 1.5, marginBottom: 12, textAlign: "center" }}>
-                Digite a palavra<br/>
-                <b style={{ fontSize: 18, color: ORANGE, fontFamily: "monospace", letterSpacing: 2 }}>ZERAR</b>
+                {palavraLancamentos === "ZERAR" ? "Digite a palavra" : "Para apagar, digite o nome da empresa"}<br/>
+                <b style={{ fontSize: 18, color: ORANGE, fontFamily: palavraLancamentos === "ZERAR" ? "monospace" : undefined, letterSpacing: palavraLancamentos === "ZERAR" ? 2 : undefined }}>{palavraLancamentos}</b>
               </div>
 
               <input
                 type="text"
                 value={senhaDigit}
                 onChange={e => { setSenhaDigit(e.target.value); setErro(""); }}
-                placeholder="Digite ZERAR"
+                placeholder={`Digite ${palavraLancamentos}`}
                 autoFocus
                 autoComplete="off"
                 style={{
@@ -1268,24 +1416,81 @@ export function TelaZerarTudo({ onBack, onZerar, onResetTotal }) {
               )}
             </div>
 
-            <button onClick={confirmarLancamentos} disabled={!senhaDigit.trim()} style={{
-              width: "100%", padding: 14, background: senhaDigit.trim() ? "#f97316" : "#fdba74",
+            <button onClick={confirmarLancamentos} disabled={!senhaDigit.trim() || apagando} style={{
+              width: "100%", padding: 14, background: senhaDigit.trim() ? "#9a5b00" : "#efd9a8",
               color: "#fff", border: "none", borderRadius: 12, fontWeight: 800, fontSize: 14,
               cursor: senhaDigit.trim() ? "pointer" : "not-allowed",
             }}>
-              ✓ CONFIRMAR E ZERAR LANÇAMENTOS
+              {apagando ? (nuvem ? "Guardando a cópia e apagando… não feche o app" : "Apagando…") : "✓ CONFIRMAR E ZERAR LANÇAMENTOS"}
             </button>
 
-            <Btn label="← Voltar" color={T.superficie2} text={T.titulo} onClick={() => { setEtapa(1); setSenhaDigit(""); setErro(""); }} style={{ marginTop: 10, boxShadow: "none" }} />
+            <Btn label="Voltar" color={T.superficie2} text={T.titulo} onClick={() => { setEtapa(1); setSenhaDigit(""); setErro(""); }} style={{ marginTop: 10, boxShadow: "none" }} />
           </>
         )}
 
-        {/* ETAPA 3: AVISO RESET TOTAL */}
-        {etapa === 3 && (
+        {/* ETAPA 3 (nuvem): AVISO DA EXCLUSÃO DA EMPRESA */}
+        {etapa === 3 && nuvem && (
+          <>
+            <div style={{ background: T.erroFundo, border: `3px solid ${RED}`, borderRadius: 14, padding: 18, marginBottom: 16 }}>
+              <div style={{ fontSize: 36, marginBottom: 8, textAlign: "center" }}>🗑️</div>
+              <div style={{ fontSize: 17, fontWeight: 800, color: T.erroTexto, marginBottom: 10, textAlign: "center" }}>EXCLUIR EMPRESA</div>
+              <div style={{ fontSize: 13, color: T.erroTexto, lineHeight: 1.6 }}>
+                <p style={{ margin: "0 0 10px 0" }}>Sai da nuvem e de todos os aparelhos, <b>sem volta</b>:</p>
+                <ul style={{ margin: "0 0 10px 20px", padding: 0, lineHeight: 1.7 }}>
+                  <li>Obras, equipe, folha, presenças, RDOs, pedidos, financeiro</li>
+                  <li>Todas as fotos e os backups guardados no servidor</li>
+                  <li>Os acessos e convites de todas as pessoas — ninguém entra mais nesta empresa</li>
+                </ul>
+                <p style={{ margin: 0 }}>Registros trabalhistas e fiscais têm prazo legal de guarda, e essa guarda é da empresa. <b>Baixe o backup antes</b> (Sistema → Exportar dados) e guarde o arquivo. Ele não leva os anexos das obras nem as fotos da galeria que não carregaram neste aparelho: baixe essas à parte.</p>
+              </div>
+            </div>
+
+            <label style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: 12, borderRadius: 12, background: T.superficie, border: `1px solid ${T.borda2}`, marginBottom: 14, cursor: "pointer", fontSize: 13, color: T.titulo, lineHeight: 1.45 }}>
+              <input type="checkbox" checked={backupOk} onChange={e => setBackupOk(e.target.checked)} style={{ width: 18, height: 18, margin: "1px 0 0", flex: "none", accentColor: RED }} />
+              <span>Baixei o backup e guardei o arquivo em lugar seguro.</span>
+            </label>
+
+            <Btn label="Prosseguir com a exclusão" color={backupOk ? RED : T.superficie2} text={backupOk ? undefined : T.texto3} onClick={() => backupOk && setEtapa(4)} />
+
+            <Btn label="Voltar" color={T.superficie2} text={T.titulo} onClick={() => { setEtapa(0); setBackupOk(false); }} style={{ marginTop: 10, boxShadow: "none" }} />
+          </>
+        )}
+
+        {/* ETAPA 4 (nuvem): DIGITAR O NOME DA EMPRESA */}
+        {etapa === 4 && nuvem && (
+          <>
+            <div style={{ background: T.erroFundo, border: `3px solid ${RED}`, borderRadius: 14, padding: 18, marginBottom: 16 }}>
+              <div style={{ fontSize: 16, fontWeight: 800, color: T.erroTexto, marginBottom: 8, textAlign: "center" }}>Confirmação final</div>
+              <div style={{ fontSize: 13, color: T.erroTexto, lineHeight: 1.5, marginBottom: 12, textAlign: "center" }}>
+                Para excluir, digite o nome da empresa<br/>
+                <b style={{ fontSize: 16, color: RED }}>{nomeConfirmacao}</b>
+              </div>
+              <input type="text" value={senhaDigit} onChange={e => { setSenhaDigit(e.target.value); setErro(""); }}
+                placeholder={nomeConfirmacao} autoFocus autoComplete="off" disabled={excluindo}
+                style={{ width: "100%", boxSizing: "border-box", padding: "14px 16px", borderRadius: 10, border: erro ? `2px solid ${RED}` : `2px solid ${T.erroBorda}`, fontSize: 15, fontWeight: 700, textAlign: "center", marginBottom: 8, background: T.superficie, color: RED }} />
+              {erro && (
+                <div style={{ background: T.erroFundo, color: T.erroTexto, borderRadius: 8, padding: "8px 12px", fontSize: 12, fontWeight: 600 }}>{erro}</div>
+              )}
+            </div>
+
+            <button onClick={excluirEmpresa} disabled={!senhaDigit.trim() || excluindo} style={{
+              width: "100%", padding: 14, background: senhaDigit.trim() && !excluindo ? "#ce2b37" : "#f3c4c8",
+              color: "#fff", border: "none", borderRadius: 12, fontWeight: 800, fontSize: 14,
+              cursor: senhaDigit.trim() && !excluindo ? "pointer" : "not-allowed",
+            }}>
+              {excluindo ? "Excluindo… não feche o app" : "🗑️ EXCLUIR EMPRESA DEFINITIVAMENTE"}
+            </button>
+
+            {!excluindo && <Btn label="Voltar" color={T.superficie2} text={T.titulo} onClick={() => { setEtapa(3); setSenhaDigit(""); setErro(""); }} style={{ marginTop: 10, boxShadow: "none" }} />}
+          </>
+        )}
+
+        {/* ETAPA 3: AVISO RESET TOTAL (sem nuvem: só este aparelho) */}
+        {etapa === 3 && !nuvem && (
           <>
             <div style={{ background: T.erroFundo, border: `3px solid ${RED}`, borderRadius: 14, padding: 18, marginBottom: 16 }}>
               <div style={{ fontSize: 36, marginBottom: 8, textAlign: "center" }}>💣</div>
-              <div style={{ fontSize: 17, fontWeight: 900, color: T.erroTexto, marginBottom: 10, textAlign: "center" }}>RESET TOTAL</div>
+              <div style={{ fontSize: 17, fontWeight: 800, color: T.erroTexto, marginBottom: 10, textAlign: "center" }}>RESET TOTAL</div>
               <div style={{ fontSize: 13, color: T.erroTexto, lineHeight: 1.6 }}>
                 <p style={{ margin: "0 0 10px 0" }}><b>⚠️ Atenção MÁXIMA!</b></p>
                 <p style={{ margin: "0 0 10px 0" }}>
@@ -1313,18 +1518,18 @@ export function TelaZerarTudo({ onBack, onZerar, onResetTotal }) {
               </div>
             </div>
 
-            <Btn label="💣 Prosseguir com reset total" color={RED} onClick={() => setEtapa(4)} />
+            <Btn label="Prosseguir com reset total" color={RED} onClick={() => setEtapa(4)} />
 
-            <Btn label="← Voltar" color={T.superficie2} text={T.titulo} onClick={() => setEtapa(0)} style={{ marginTop: 10, boxShadow: "none" }} />
+            <Btn label="Voltar" color={T.superficie2} text={T.titulo} onClick={() => setEtapa(0)} style={{ marginTop: 10, boxShadow: "none" }} />
           </>
         )}
 
-        {/* ETAPA 4: SENHA RESET TOTAL */}
-        {etapa === 4 && (
+        {/* ETAPA 4: SENHA RESET TOTAL (sem nuvem) */}
+        {etapa === 4 && !nuvem && (
           <>
             <div style={{ background: T.erroFundo, border: `3px solid ${RED}`, borderRadius: 14, padding: 18, marginBottom: 16 }}>
               <div style={{ fontSize: 36, marginBottom: 8, textAlign: "center" }}>🔐💣</div>
-              <div style={{ fontSize: 16, fontWeight: 900, color: T.erroTexto, marginBottom: 8, textAlign: "center" }}>Confirmação Final</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: T.erroTexto, marginBottom: 8, textAlign: "center" }}>Confirmação Final</div>
               <div style={{ fontSize: 13, color: T.erroTexto, lineHeight: 1.5, marginBottom: 12, textAlign: "center" }}>
                 Para confirmar o reset total, digite a frase<br/>
                 <b style={{ fontSize: 18, color: RED, fontFamily: "monospace", letterSpacing: 1 }}>RESETAR TUDO</b>
@@ -1362,15 +1567,15 @@ export function TelaZerarTudo({ onBack, onZerar, onResetTotal }) {
             </div>
 
             <button onClick={confirmarTotal} disabled={!senhaDigit.trim()} style={{
-              width: "100%", padding: 14, background: senhaDigit.trim() ? "#dc2626" : "#fca5a5",
-              color: "#fff", border: "none", borderRadius: 12, fontWeight: 900, fontSize: 14,
+              width: "100%", padding: 14, background: senhaDigit.trim() ? "#ce2b37" : "#f3c4c8",
+              color: "#fff", border: "none", borderRadius: 12, fontWeight: 800, fontSize: 14,
               cursor: senhaDigit.trim() ? "pointer" : "not-allowed",
               boxShadow: senhaDigit.trim() ? "0 4px 12px rgba(220,38,38,0.5)" : "none",
             }}>
               💣 CONFIRMAR RESET TOTAL
             </button>
 
-            <Btn label="← Voltar" color={T.superficie2} text={T.titulo} onClick={() => { setEtapa(3); setSenhaDigit(""); setErro(""); }} style={{ marginTop: 10, boxShadow: "none" }} />
+            <Btn label="Voltar" color={T.superficie2} text={T.titulo} onClick={() => { setEtapa(3); setSenhaDigit(""); setErro(""); }} style={{ marginTop: 10, boxShadow: "none" }} />
           </>
         )}
 

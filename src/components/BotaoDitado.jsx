@@ -108,17 +108,17 @@ export function BotaoDitado({
   return (
     <>
       {!gravando ? (
-        <button type="button" onClick={iniciar} disabled={disabled} style={{ width: "100%", padding: 12, borderRadius: 10, border: "none", background: RED, color: "#fff", fontWeight: 800, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.6 : 1, marginBottom: 8, boxShadow: "0 3px 10px #dc262644", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+        <button type="button" onClick={iniciar} disabled={disabled} style={{ width: "100%", padding: 12, borderRadius: 10, border: `1px solid ${T.borda2}`, background: "transparent", color: T.texto, fontWeight: 700, fontSize: 13, cursor: disabled ? "default" : "pointer", opacity: disabled ? 0.5 : 1, marginBottom: 8, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
           {rotuloFalar}
         </button>
       ) : (
-        <button type="button" onClick={parar} style={{ width: "100%", padding: 12, borderRadius: 10, border: "none", background: RED, color: "#fff", fontWeight: 800, cursor: "pointer", marginBottom: 8, animation: "pulse 1.5s infinite", boxShadow: "0 3px 10px #dc262688", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+        <button type="button" onClick={parar} style={{ width: "100%", padding: 12, borderRadius: 10, border: "none", background: RED, color: "#fff", fontWeight: 800, cursor: "pointer", marginBottom: 8, animation: "pulse 1.5s infinite", boxShadow: "0 3px 10px #ce2b3788", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
           <span style={{ width: 10, height: 10, /* ponto branco piscando sobre botão vermelho: não segue o tema */ background: "#fff", borderRadius: 5, animation: "blink 0.8s infinite" }}></span>
           {rotuloParar}
         </button>
       )}
-      {gravando && mostrarEstado && <div role="status" style={{ fontSize: 11, color: T.infoTexto, margin: "-2px 0 8px", textAlign: "center" }}>🔴 Ouvindo… fale perto do celular. Toque em Parar quando terminar.</div>}
-      {erro && <div role="alert" style={{ background: T.erroFundo, color: RED, padding: "6px 10px", borderRadius: 6, fontSize: 11, marginBottom: 8 }}>⚠️ {erro}</div>}
+      {gravando && mostrarEstado && <div role="status" style={{ fontSize: 11, color: T.infoTexto, margin: "-2px 0 8px", textAlign: "center" }}>Ouvindo… fale perto do celular. Toque em Parar quando terminar.</div>}
+      {erro && <div role="alert" style={{ background: T.erroFundo, color: T.erroTexto, border: `1px solid ${T.erroBorda}`, padding: "7px 11px", borderRadius: 8, fontSize: 11.5, fontWeight: 600, marginBottom: 8 }}>{erro}</div>}
       <style>{`@keyframes blink { 50% { opacity: 0.3; } } @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.02); } }`}</style>
     </>
   );

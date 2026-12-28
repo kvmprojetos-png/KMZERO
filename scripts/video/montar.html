@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>KMZERO — montagem do vídeo</title>
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="tela"></canvas>
+<script>
+/* Monta o vídeo dentro do próprio navegador: sem ffmpeg, sem instalar nada.
+   Os quadros capturados pelo screencast viram imagens num canvas, o canvas vira um
+   MediaStream e o MediaRecorder grava em MP4 (H.264) ou, se faltar, em WebM.
+
+   Quem comanda é scripts/gravar-video.mjs: chama montar(roteiro) e depois lê o
+   resultado em pedaços por window.__pedaco(i). A gravação roda em tempo real — um
+   vídeo de 50 s leva 50 s para ser montado. */
+
+const tela = document.getElementById('tela');
+const ctx = tela.getContext('2d', { alpha: false });
+
+const esperar = (ms) => new Promise(r => setTimeout(r, ms));
+
+/* Carrega uma imagem de verdade (decodificada) e devolve o bitmap. */
+async function carregar(url) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+}
+
+/* Desenha um quadro de escritório: ocupa a tela inteira. */
+function pintarCheio(img, L, A) {
+  ctx.drawImage(img, 0, 0, L, A);
+}
+
+/* Desenha um quadro de celular centrado, dentro de uma moldura de aparelho. */
+function pintarCelular(img, L, A, fundo) {
+  ctx.fillStyle = fundo;
+  ctx.fillRect(0, 0, L, A);
+
+  const margem = 26;
+  const alturaTela = A - margem * 2 - 22;           // 11 px de moldura em cima e embaixo
+  const larguraTela = Math.round(img.width * (alturaTela / img.height));
+  const x = Math.round((L - larguraTela) / 2);
+  const y = Math.round((A - alturaTela) / 2);
+  const r = 26;
+
+  // moldura
+  ctx.save();
+  ctx.fillStyle = '#0e0f10';
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(x - 11, y - 11, larguraTela + 22, alturaTela + 22, r + 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // tela
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, larguraTela, alturaTela, r);
+  ctx.clip();
+  ctx.drawImage(img, x, y, larguraTela, alturaTela);
+  ctx.restore();
+}
+
+/* roteiro = { largura, altura, fps, bitrate, fundo, trechos: [{ tipo, quadros: [{src, t}] }] }
+   t é o instante do quadro em ms, contado do início do trecho. */
+window.__montar = async function (roteiro) {
+  const { largura: L, altura: A, fps, bitrate, fundo, trechos } = roteiro;
+  tela.width = L; tela.height = A;
+  ctx.fillStyle = fundo; ctx.fillRect(0, 0, L, A);
+
+  const tipos = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+  const mime = tipos.find(t => MediaRecorder.isTypeSupported(t));
+  if (!mime) throw new Error('este navegador não grava vídeo');
+
+  const fluxo = tela.captureStream(fps);
+  const gravador = new MediaRecorder(fluxo, { mimeType: mime, videoBitsPerSecond: bitrate });
+  const pedacos = [];
+  gravador.ondataavailable = (e) => { if (e.data && e.data.size) pedacos.push(e.data); };
+
+  // Fila de decodificação: mantém algumas imagens prontas à frente para não engasgar.
+  const JANELA = 16;
+  const planos = trechos.flatMap((tr, iTr) => tr.quadros.map(q => ({ ...q, tipo: tr.tipo, iTr })));
+  const prontos = new Map();
+  let aDecodificar = 0;
+  const encher = () => {
+    while (aDecodificar < planos.length && prontos.size < JANELA) {
+      const i = aDecodificar++;
+      prontos.set(i, carregar(planos[i].src).catch(() => null));
+    }
+  };
+  encher();
+
+  gravador.start();
+  const t0 = performance.now();
+  let base = 0;            // instante em que o trecho atual começou, na linha do vídeo
+  let iTrAtual = -1;
+  let ultimo = -1;
+
+  for (let i = 0; i < planos.length; i++) {
+    const p = planos[i];
+    if (p.iTr !== iTrAtual) {
+      // novo trecho: começa logo depois do último quadro desenhado
+      if (iTrAtual >= 0) base = ultimo;
+      iTrAtual = p.iTr;
+    }
+    const quando = base + p.t;
+    const atraso = quando - (performance.now() - t0);
+    if (atraso > 0) await esperar(atraso);
+
+    const img = await prontos.get(i);
+    prontos.delete(i);
+    encher();
+    if (img) {
+      if (p.tipo === 'celular') pintarCelular(img, L, A, fundo);
+      else pintarCheio(img, L, A);
+    }
+    ultimo = Math.max(ultimo, quando);
+  }
+
+  // segura o último quadro meio segundo para o vídeo não cortar seco
+  await esperar(500);
+  gravador.stop();
+  await new Promise(r => { gravador.onstop = r; });
+
+  const blob = new Blob(pedacos, { type: mime });
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+
+  // guarda em pedaços de base64 — o Node busca um a um por __pedaco(i)
+  const TAM = 3 * 1024 * 1024;
+  const fatias = [];
+  for (let i = 0; i < bytes.length; i += TAM) {
+    let bin = '';
+    const fim = Math.min(i + TAM, bytes.length);
+    for (let j = i; j < fim; j += 8192) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(j, Math.min(j + 8192, fim)));
+    }
+    fatias.push(btoa(bin));
+  }
+  window.__fatias = fatias;
+  window.__pedaco = (i) => fatias[i];
+  return { mime, bytes: bytes.length, fatias: fatias.length, segundos: +((performance.now() - t0) / 1000).toFixed(1) };
+};
+</script>
+</body>
+</html>

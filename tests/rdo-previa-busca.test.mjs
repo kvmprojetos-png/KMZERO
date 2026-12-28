@@ -97,7 +97,7 @@ test('Painel e tela de RDO: busca por dia e prévia ligadas, agrupamento por obr
   assert.match(app,/<TelaPainelGestor[^\n]*diario=\{diario\}/);
   assert.match(rdo,/Buscar RDO do dia[\s\S]{0,200}type="date"/);
   assert.match(rdo,/rdosObra\.filter\(r => _isoRDO\(r\) === buscaDia\)/,'busca soma ao filtro de obra');
-  assert.match(rdo,/👁️ Prévia/);
+  assert.match(rdo,/data-rdo-previa="1"[^\n]*>\s*Prévia\s*</,'botão Prévia na lista (a interface de hoje não usa emoji no rótulo)');
   assert.match(rdo,/onAbrirCompleto=\{r => \{[\s\S]{0,200}baixarRDO\(r\)/);
 });
 

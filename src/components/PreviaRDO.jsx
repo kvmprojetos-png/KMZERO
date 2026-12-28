@@ -1,6 +1,7 @@
 import { NAVY, GOLD, GREEN, RED, ORANGE, BLUE, T } from "../theme.js";
 import { Btn, Modal } from "./ui.jsx";
 import { mesmoId } from "../lib/ids.js";
+import { horasExtrasDoDia } from "../lib/folha.js";
 import { PREFIXO_RESUMO_AUTO } from "./BotaoDitado.jsx";
 
 /* ════════════════════════════════════
@@ -53,17 +54,17 @@ export function resumoRDO({ rdo, trabalhadores = [], diario, fotosObras = [] }) 
   const pres = r.presencas && typeof r.presencas === "object" ? r.presencas : {};
   const nomeDe = id => (trabalhadores || []).find(t => t && mesmoId(t.id, id))?.nome || "Sem cadastro";
   const porStatus = st => Object.entries(pres).filter(([, v]) => v === st).map(([id]) => nomeDe(id)).sort((a, b) => a.localeCompare(b, "pt-BR"));
-  const presentes = porStatus("Presente");
+  const presentes = [...porStatus("Presente"), ...porStatus("Meia").map(n => `${n} (meia)`)].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const faltas = porStatus("Falta");
   const atestados = porStatus("Atestado");
 
-  // Horas extras: o total gravado no RDO; RDO antigo sem o total → soma o que passou de 9 h de cada presente
+  // Horas extras: o total gravado no RDO; RDO antigo sem o total → soma o que passou da jornada de cada presente (8 h na sexta)
   let totalHE = Number(r.totalHE);
   if (r.totalHE === undefined || r.totalHE === null || r.totalHE === "" || !isFinite(totalHE)) {
     totalHE = 0;
     Object.entries(r.horasTrabalhadas || {}).forEach(([tid, h]) => {
       const horas = Number(h) || 0;
-      if (pres[tid] === "Presente" && horas > 9) totalHE += horas - 9;
+      if (pres[tid] === "Presente") totalHE += horasExtrasDoDia(horas, null, iso);
     });
   }
   totalHE = Math.round(Math.max(0, totalHE) * 10) / 10;
@@ -147,9 +148,9 @@ export function PreviaRDO({ rdo, obras = [], trabalhadores = [], diario, fotosOb
 
         {/* Equipe do dia */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8, marginBottom: 10 }}>
-          <div style={kpiS(GREEN)}><div style={{ fontSize: 20, fontWeight: 900, color: GREEN }}>{s.presentes.length}</div><div style={{ fontSize: 10, color: T.texto2, fontWeight: 700 }}>Presentes</div></div>
-          <div style={kpiS(RED)}><div style={{ fontSize: 20, fontWeight: 900, color: s.faltas.length ? RED : T.texto3 }}>{s.faltas.length}</div><div style={{ fontSize: 10, color: T.texto2, fontWeight: 700 }}>Faltas</div></div>
-          <div style={kpiS(ORANGE)}><div style={{ fontSize: 20, fontWeight: 900, color: s.totalHE > 0 ? ORANGE : T.texto3 }}>{horasTxt(s.totalHE)}</div><div style={{ fontSize: 10, color: T.texto2, fontWeight: 700 }}>Horas extras</div></div>
+          <div style={kpiS(GREEN)}><div style={{ fontSize: 20, fontWeight: 800, color: GREEN }}>{s.presentes.length}</div><div style={{ fontSize: 10, color: T.texto2, fontWeight: 700 }}>Presentes</div></div>
+          <div style={kpiS(RED)}><div style={{ fontSize: 20, fontWeight: 800, color: s.faltas.length ? RED : T.texto3 }}>{s.faltas.length}</div><div style={{ fontSize: 10, color: T.texto2, fontWeight: 700 }}>Faltas</div></div>
+          <div style={kpiS(ORANGE)}><div style={{ fontSize: 20, fontWeight: 800, color: s.totalHE > 0 ? ORANGE : T.texto3 }}>{horasTxt(s.totalHE)}</div><div style={{ fontSize: 10, color: T.texto2, fontWeight: 700 }}>Horas extras</div></div>
         </div>
         {(s.presentes.length > 0 || s.faltas.length > 0 || s.atestados.length > 0) ? (
           <div style={secaoS}>
@@ -219,7 +220,7 @@ export function PreviaRDO({ rdo, obras = [], trabalhadores = [], diario, fotosOb
           </div>
         )}
 
-        {onAbrirCompleto && <Btn label="📄 Abrir RDO completo" color={BLUE} onClick={() => onAbrirCompleto(rdo)} style={{ marginTop: 4 }} />}
+        {onAbrirCompleto && <Btn label="Abrir RDO completo" color={BLUE} onClick={() => onAbrirCompleto(rdo)} style={{ marginTop: 4 }} />}
       </div>
     </Modal>
   );

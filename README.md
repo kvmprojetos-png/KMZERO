@@ -62,7 +62,7 @@ Fluxos:
 - **Senha**: é a da conta Google e fica só no Google. O app não guarda senha de ninguém.
 - **Offline**: a sessão do Google e o cache do Firestore ficam no aparelho. Sem sinal o app continua com os dados já baixados e o que for lançado sobe quando a conexão voltar. Sair da conta exige internet para entrar de novo.
 - **Sair / trocar de empresa** recarrega o app para nunca misturar dados de duas empresas no mesmo aparelho.
-- **Restaurar backup** mescla o arquivo aos dados atuais (mesmo id vence). **Apagar lançamentos** e **Gerar 30 dias** afetam a nuvem e todos os aparelhos da empresa: use só em empresa de teste.
+- **Restaurar backup** traz do arquivo só o que falta; o que já existe fica como está. Trocar o que existe pelo do arquivo é uma opção marcada na hora. **Apagar lançamentos** e **Gerar 30 dias** afetam a nuvem e todos os aparelhos da empresa: use só em empresa de teste.
 
 ### Ativar o login com Google (obrigatório uma vez, no console do Firebase)
 
@@ -70,7 +70,7 @@ Fluxos:
 2. **Authentication** → **Settings** → **Authorized domains** → **Add domain** → `kmzero.vercel.app` (`localhost` já vem liberado).
 3. Deixe o provedor **E-mail/senha** ativado: o app não o usa, mas o script de teste abaixo cria contas temporárias por ele.
 
-### Publicar as regras de segurança (obrigatório uma vez)
+### Publicar as regras de segurança (antes do push, a cada mudança em `firestore.rules` ou `storage.rules`)
 
 As regras em `firestore.rules` e `storage.rules` isolam cada empresa e só aceitam convite para e-mail verificado (conta Google). Sem elas publicadas, o cadastro e o login falham.
 
@@ -94,13 +94,13 @@ Alternativa sem terminal: Console Firebase → Firestore Database → Regras →
 
 - Quem já tinha conta com e-mail e senha entra com o Google usando o **mesmo** Gmail: o Firebase junta as duas e o perfil continua o mesmo.
 - Acessos antigos da equipe criados com "usuário sem @" não entram mais: cadastre o Gmail da pessoa em Acessos do App.
-- Faça o primeiro login **no aparelho que tem os dados reais**: ele envia os cadastros para a nuvem e os outros aparelhos passam a receber. Antes disso, vale exportar um backup em Sistema → Backup.
+- Faça o primeiro login **no aparelho que tem os dados reais**: ele envia os cadastros para a nuvem e os outros aparelhos passam a receber. Antes disso, vale exportar um backup em Sistema → Exportar dados.
 
 ## 🎬 Modo demonstração
 
 **O que é.** Uma visita ao sistema sem login, como gestor de uma empresa fictícia (“Construtora Exemplo”): 4 obras com nomes neutros, 18 trabalhadores, 30 dias de presenças, RDOs, fotos, pedidos, folha por ciclo, cronogramas, mensagens e avisos de exemplo. É a mesma interface do app real (modo escritório no computador, app de campo no celular) e a fonte das capturas da vitrine.
 
-**Como abrir.** `https://kmzero.vercel.app/app/?demo=1` (apelido: `/app/demo`). Os botões “Ver demonstração” da vitrine e o link “Só quero ver como funciona” da tela de entrada levam para lá. Uma faixa ouro fixa no topo (“Modo demonstração — dados de exemplo”) marca a sessão o tempo todo.
+**Como abrir.** `https://kmzero.vercel.app/app/?demo=1` (apelido: `/app/demo`). Os botões “Ver demonstração” da vitrine e o link “Só quero ver como funciona” da tela de entrada levam para lá. Uma faixa grafite fixa no topo, com o fio tricolor da marca (“Modo demonstração — dados de exemplo”), marca a sessão o tempo todo.
 
 **Como sair.** Qualquer “Sair” (faixa do topo, menu lateral, Painel, Minha conta → “Sair da demonstração”) apaga os dados de exemplo deste navegador (chaves `demo_*` do localStorage e o banco `demo_files` do IndexedDB) e volta para `/`. Abrir `/app/` em seguida mostra a empresa real do navegador exatamente como estava.
 
@@ -112,6 +112,73 @@ Alternativa sem terminal: Console Firebase → Firestore Database → Regras →
 - Não convida ninguém nem manda push: Usuários e acessos fica só de leitura, e os avisos enviados ficam em memória.
 
 A semente vive em `src/data/catalogos.js` (`gerarDadosDemo`, `DEMO_OBRAS`, `DEMO_EMPRESA`, `DEMO_TRABALHADORES`…) e ocupa cerca de 0,5 MB do localStorage; para regerar, basta sair e abrir de novo.
+
+## 🎓 Tutoriais em vídeo e tour de apresentação
+
+**O que é.** Um vídeo curto, narrado e legendado, para cada tela do sistema, e um tour que abre as telas de verdade e explica cada uma num cartão. Ficam em **Sistema → Tutoriais em vídeo**; também há atalho na Ajuda, na tela inicial do encarregado e na faixa da demonstração (“Fazer o tour”).
+
+**Botãozinho em cada tela.** Ao lado do título de toda tela há um ▶ que abre o vídeo daquela tela (`BotaoTutorial`, em `src/components/PlayerTutorial.jsx`; qual vídeo é de qual tela: `tutorialDaTela`, em `src/lib/tour.js`). Tela sem vídeo não mostra o botão.
+
+**Quem vê o quê.** O gestor recebe todas as telas; quem tem áreas limitadas, só as que abre (`telaPermitida`); o encarregado, só as do app de campo. As regras estão em `src/lib/tour.js`. A parada atual fica guardada no aparelho (`_kmzero_tour`) para continuar depois.
+
+**Links diretos.** `/app/?demo=1&tour=1` abre a demonstração já no tour completo; `&tour=rapido` abre só o essencial; `&perfil=campo` mostra a demonstração como encarregado.
+
+**Os arquivos.** Os vídeos de dentro do app (720p) e as miniaturas ficam em `public/tutoriais/`, fora do cache offline: precisam de internet. A lista `src/data/tutoriais.js` é gerada, não edite à mão.
+
+### Refazer ou criar um vídeo
+
+Tudo parte de `scripts/tutoriais/roteiro.txt` (texto falado e ações na tela). Tela nova no menu precisa de um bloco no roteiro, senão `tests/tour.test.mjs` reprova.
+
+```bash
+npm run build
+python scripts/tutoriais/narrar.py <pasta-audio> 0 1                              # voz local (Kokoro), sem internet
+python scripts/tutoriais/gravar.py dist <pasta-audio> <pasta-videos> --ensaio     # só confere as ações, com fotos
+python scripts/tutoriais/gravar.py dist <pasta-audio> <pasta-videos> --so=rdo     # grava em 1080p (sem --so, todos)
+python scripts/tutoriais/publicar.py <pasta-audio> <pasta-videos>                 # versão leve + miniaturas
+python scripts/tutoriais/publicar.py <pasta-audio> <pasta-videos> --lista         # atualiza src/data/tutoriais.js
+```
+
+O `narrar.py` precisa de um Python com o pacote `kokoro`; os outros, de `playwright` e `imageio-ffmpeg`. A gravação usa a demonstração, então nenhum dado real aparece.
+
+## ✅ Testes — critério de release
+
+Antes de publicar qualquer mudança que mexa em **tela, componente, tema ou dado de exemplo**, roda-se a bateria abaixo. O que não passa, não sobe.
+
+```bash
+npm run build      # precisa terminar limpo
+npm run test:ui    # interface, em modo demonstração
+npm run capturas   # regera as imagens da vitrine com a cara nova
+```
+
+### `npm run test:ui` — varredura da interface
+
+Sobe o bundle de produção num preview, abre a demonstração (empresa fictícia “Construtora Exemplo”, semeada no próprio navegador — nada vai para a nuvem) e percorre **todas as telas do menu**, nos dois temas, clicando em cada botão que não seja destrutivo. Usa o Chrome ou o Edge já instalado, falando CDP direto: não baixa Chromium nem instala Puppeteer.
+
+Cada tela precisa passar em quatro coisas:
+
+1. abrir sem erro no console e sem exceção não tratada;
+2. renderizar conteúdo de verdade (não ficar em branco nem cair no aviso de erro);
+3. ter **nome acessível em todo botão visível** (texto, `title` ou `aria-label`);
+4. continuar de pé depois de exercitados todos os comandos: cada botão não destrutivo e cada opção dos seletores (obra, período, mês) — telas de relatório quase não têm botão, quem as comanda são os seletores.
+
+Botão que leva para outra tela (um indicador do Painel, um atalho) não é erro: o teste volta pela entrada do menu e segue de onde parou. No fim ele lista, como **aviso** (não reprova), o que cada tela disparou — documentos gerados, impressões, confirmações recusadas, alertas e quantos botões navegam.
+
+Antes disso o teste confere a semeadura (obras, trabalhadores, pedidos, RDOs, dias de chamada, ativos, equipamentos, fotos) e, no fim, que alternar claro/escuro ao vivo não derruba a tela.
+
+**O que ele não faz, de propósito:** `confirm()` devolve sempre `false`, e `alert`, `prompt`, `print`, `window.open` e download ficam dublados — o teste registra a chamada em vez de executar. Botão cujo nome casa com *sair, excluir, apagar, zerar, restaurar, negar, importar…* não é clicado, e o grupo **Desenvolvedor** fica fora da varredura (“Limpar banco” apagaria a própria demonstração).
+
+A lista de telas sai de `src/components/menuGrupos.js`: tela nova no menu entra no teste sozinha.
+
+Variáveis úteis: `TELAS=rdo,custos` (só essas), `TEMAS=claro` (só um), `SEM_CLIQUE=1` (só confere que abre), `LENTO=1` (máquina lenta ou CI), `PORTA=4179`, `KMZERO_NAVEGADOR=<caminho do chrome.exe>`.
+
+### `npm run capturas` — imagens da vitrine
+
+Regera `public/capturas/*.png` (as cinco telas de computador e a de celular, em 2×) e `public/og.png` (o cartão social, 1200×630 exatos), tudo a partir da própria demonstração rodando. **Rode sempre depois de mudança visual**, senão a vitrine fica mostrando uma interface que não existe mais. A arte do cartão social é `scripts/og/og.html` — edite ali, não no PNG.
+
+### Os outros testes
+
+- `npm run test:security` — regras e limites, em Node, sem emulador.
+- `npm run test:security:rules` — regras do Firestore e do Storage nos emuladores (precisa de Java).
 
 ## 🌐 Site e domínio próprio
 
@@ -144,7 +211,8 @@ Não precisa programar. Tenha em mãos o login da Vercel e do Firebase; leva uns
 ## 🔔 Avisos e notificações
 
 - **No app**: sininho (🔔) com contador em todas as telas iniciais e "Avisos" no menu lateral. O gestor escreve aviso para *todos*, *gestores e diretores*, *encarregados*, *uma obra* ou *uma pessoa*; o encarregado escreve para o escritório.
-- **Automáticos**: pedido de material novo (→ gestores) e aprovado/negado (→ quem pediu); e, pelo servidor, duas vezes por dia:
+- **Automáticos**: pedido de material novo (→ gestores) e aprovado/negado (→ quem pediu); e, pelo servidor:
+  - **~4h (todo dia)**: quem foi emprestado "apenas hoje" volta para a obra de casa. Não avisa ninguém;
   - **~16h (seg–sex)**: obra sem ponto lançado → lembrete para o encarregado da obra;
   - **~19h**: ponto ainda não lançado, pagamento no próximo dia útil (Equipe 1/2, mensal) e prazos (contrato perto do fim/vencido, etapa atrasada, ASO, equipamento quebrado) → gestores. Cada alerta de prazo é avisado **uma vez**.
 - **No celular com o app fechado**: Firebase Cloud Messaging + `api/notificar.js` e `api/cron-avisos.js` (funções da Vercel). No iPhone só funciona com o app **instalado na Tela de Início** (iOS 16.4+).
@@ -157,9 +225,18 @@ São 3 variáveis na Vercel → projeto → **Settings → Environment Variables
 |---|---|
 | `VITE_FCM_VAPID_KEY` | Firebase → ⚙️ Configurações do projeto → **Cloud Messaging** → *Certificados push da Web* → **Gerar par de chaves** → copiar a chave (é pública) |
 | `FIREBASE_SERVICE_ACCOUNT` | Firebase → ⚙️ Configurações do projeto → **Contas de serviço** → **Gerar nova chave privada** → abrir o `.json` baixado e colar **o conteúdo inteiro**. É secreta: não mande por e-mail/WhatsApp, não suba no GitHub e apague o arquivo depois de colar |
-| `CRON_SECRET` | Uma senha longa inventada por você (ex.: 40 letras e números). A Vercel a usa para chamar a verificação das 16h/19h |
+| `CRON_SECRET` | Uma senha longa inventada por você (ex.: 40 letras e números). A Vercel a usa para chamar a rotina das 4h, 16h, 17h e 19h |
 
 Depois: **Deployments → ⋯ → Redeploy**. Para conferir: app → 🔔 Avisos → **Ativar notificações** → **Testar**.
+
+### Variáveis opcionais (agendamento e IA)
+
+| Variável | Para que serve |
+|---|---|
+| `CRON_EMPRESA_IDS` | **Obrigatória para o agendamento funcionar.** Ids das empresas que recebem os avisos automáticos, separados por vírgula (máximo 20). Sem ela, `api/cron-avisos.js` responde **503** e NINGUÉM recebe lembrete -- inclusive empresa nova cadastrada depois |
+| `IA_LIMITE_EMPRESA_DIA` | Teto de análises da IA por empresa por dia (padrão `20`) |
+| `IA_LIMITE_GLOBAL_DIA` | Disjuntor de custo da conta Groq, somando todas as empresas (padrão `1000`). É só proteção de fatura: deixe bem acima do teto por empresa, senão uma empresa sozinha derruba a IA das outras |
+
 
 ## � Documentação Técnica
 

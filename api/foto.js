@@ -1,6 +1,6 @@
 import { getStorage } from "firebase-admin/storage";
 import { firebaseAdmin } from "./_lib/firebaseAdmin.js";
-import { CACHE_FOTOS, MIME_FOTOS, lerUploadFoto, podeAcessarFoto } from "./_lib/fotosPrivadas.js";
+import { CACHE_FOTOS, MIME_FOTOS, lerUploadFoto, podeAcessarFoto, podeApagarFoto } from "./_lib/fotosPrivadas.js";
 import { BUCKET_FOTOS, caminhoFoto, idFotoValido, MAX_FOTO_BYTES, PARTE_FOTO_BYTES } from "../src/lib/fotoCaminho.js";
 
 const ERROS_LOGIN = new Set(["auth/argument-error", "auth/invalid-id-token", "auth/id-token-expired", "auth/id-token-revoked", "auth/user-disabled", "auth/user-not-found"]);
@@ -9,8 +9,8 @@ function pedidoFoto(req, res) {
   res.setHeader("Cache-Control", CACHE_FOTOS);
   res.setHeader("Vary", "Authorization");
   res.setHeader("X-Content-Type-Options", "nosniff");
-  if (!["GET", "POST"].includes(req.method)) {
-    res.setHeader("Allow", "GET, POST"); res.status(405).json({ erro: "Use GET ou POST." }); return null;
+  if (!["GET", "POST", "DELETE"].includes(req.method)) {
+    res.setHeader("Allow", "GET, POST, DELETE"); res.status(405).json({ erro: "Use GET, POST ou DELETE." }); return null;
   }
   const h = req.headers?.authorization;
   const token = typeof h === "string" && h.length <= 16384 ? /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(h)?.[1] : null;
@@ -105,11 +105,35 @@ async function lerFoto({ db, auth, bucket }, p, res) {
   return res.status(200).send(bytes);
 }
 
+// DELETE (BUG-11 da auditoria). Até aqui nenhuma foto enviada podia ser apagada por
+// ninguém: fotosObras tem write: if false nas regras, o Storage nega tudo ao cliente e
+// esta API só tinha GET e POST — a galeria deixava o botão desligado com "a exclusão de
+// fotos já enviadas ainda não está disponível".
+// Ordem: primeiro os bytes, depois o registro. Ao contrário, uma falha no meio deixaria
+// um arquivo sem registro que ninguém acha mais para apagar — o próprio defeito. Assim a
+// falha deixa o registro, e repetir termina: o 404 do objeto conta como já apagado.
+async function apagarFoto({ db, auth, bucket }, p, res) {
+  const eu = await auth.verifyIdToken(p.token, true);
+  const perfil = (await db.collection("usuarios").doc(eu.uid).get()).data();
+  if (!perfil || perfil.ativo === false || perfil.empresaId !== p.empresaId) return res.status(403).json({ erro: "Sem acesso à foto." });
+  const fotoRef = db.collection("empresas").doc(p.empresaId).collection("fotosObras").doc(p.fotoId);
+  const snap = await fotoRef.get();
+  if (!snap.exists) return res.status(404).json({ erro: "Foto não encontrada." });
+  if (!podeApagarFoto(perfil, p.empresaId, snap.data(), eu.uid)) {
+    return res.status(403).json({ erro: "Só quem enviou a foto, ou o escritório, pode apagá-la." });
+  }
+  try { await bucket.file(caminhoFoto(p.empresaId, p.fotoId)).delete(); }
+  catch (e) { if (Number(e.code) !== 404) throw e; }
+  await fotoRef.delete();
+  return res.status(200).json({ ok: true });
+}
+
 export async function tratarFoto({ db, auth, bucket }, req, res) {
   const p = pedidoFoto(req, res);
   if (!p) return;
   try {
     if (req.method === "GET") return await lerFoto({ db, auth, bucket }, p, res);
+    if (req.method === "DELETE") return await apagarFoto({ db, auth, bucket }, p, res);
     const eu = await auth.verifyIdToken(p.token, true);
     const perfil = (await db.collection("usuarios").doc(eu.uid).get()).data();
     if (!perfil || perfil.ativo === false || perfil.empresaId !== p.empresaId) return res.status(403).json({ erro: "Sem acesso à foto." });

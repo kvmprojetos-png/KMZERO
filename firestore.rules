@@ -81,6 +81,27 @@ service cloud.firestore {
     function temArea(area) {
       return souGestor() && (acessosDe(perfil()) == null || area in acessosDe(perfil()));
     }
+    function tenhoAcessoTotal() {
+      return souGestor() && acessosDe(perfil()) == null;
+    }
+    // Ninguém concede mais poder do que tem. Quem tem acesso total (acessos == null — o dono
+    // e os gestores antigos) concede qualquer coisa; quem é restrito só concede áreas que ele
+    // próprio tem, e NUNCA o acesso total.
+    // Antes, um gestor restrito a ['visao', 'sistema'] — sem financeiro, sem equipe, sem obras —
+    // convidava uma conta sua com acessos: null, ou promovia um colega em usuarios/{outroUid},
+    // e em seguida lia e exportava salários, CPF, PIX e contratos da empresa inteira.
+    function podeConcederAcessos(novo) {
+      return acessosValidos(novo) && (
+        tenhoAcessoTotal()
+        // Perfil de campo: "acessos" não vale nada (temArea exige souGestor) e o app grava
+        // sempre null nele — criarConvite e atualizarPerfilNuvem. Sem esta linha, um
+        // administrador restrito não conseguiria convidar nem editar ninguém da equipe de
+        // campo: null cairia na leitura de "acesso total" e seria recusado.
+        || novo.get('perfil', '') == 'encarregado'
+        || (acessosDe(perfil()) is list && acessosDe(novo) is list
+          && acessosDe(perfil()).hasAll(acessosDe(novo)))
+      );
+    }
     function recebeArea(area) {
       return area in ['equipe', 'campo', 'obras', 'suprimentos', 'equipamentos', 'financeiro', 'sistema', 'total']
         && (area == 'total' ? (souGestor() && acessosDe(perfil()) == null) : temArea(area));
@@ -110,6 +131,13 @@ service cloud.firestore {
     // (é quem abre Sistema → Usuários e acessos no app)
     function possoAdministrar() {
       return temArea('sistema');
+    }
+    // Tipos de acesso que o app conhece: 'gestor' (escritório) e 'encarregado' (campo).
+    // convites/ já validava a lista; usuarios/ aceitava qualquer texto, e um perfil com tipo
+    // desconhecido não é nem escritório nem campo: fica sem menu, sem obra e sem conserto
+    // pela tela, só por escrita direta no banco.
+    function perfilValido(d) {
+      return d.get('perfil', '') in ['gestor', 'encarregado'];
     }
     // O e-mail do perfil liga o perfil ao convite (convites/{email}): o app nunca o troca
     function mantemEmail() {
@@ -160,26 +188,30 @@ service cloud.firestore {
       // E-mails e dados cadastrais: somente RH/Sistema, filtrando pela própria empresa.
       allow list: if gerenciaEquipe() && resource.data.empresaId == minhaEmpresa();
 
-      // Criar:
+      // Criar: NINGUÉM cria o perfil de outra pessoa. Só dois caminhos, os dois para si mesmo:
       //  (a) gestor concluindo o cadastro da própria empresa (empresa já criada por ele)
       //  (b) pessoa convidada entrando pela 1ª vez com a conta Google do e-mail convidado
-      //  (c) quem administra os acessos criando o perfil de alguém da sua empresa (uso administrativo/testes)
-      // Em (a) e (b) o e-mail do perfil é o da própria conta Google: é ele que liga o perfil ao
-      // convite dele (ninguém se refaz com o e-mail do convite de outra pessoa)
-      allow create: if logado() && acessosValidos(request.resource.data) && (
-        (request.auth.uid == uid
-          && request.resource.data.perfil == 'gestor'
-          && request.resource.data.get('email', '') == meuEmail()
-          && empresaCriadaPorMim(request.resource.data.empresaId))
-        || (request.auth.uid == uid
-          && request.resource.data.get('ativo', true) == true
-          && request.resource.data.get('email', '') == meuEmail()
-          && conviteValeParaMim(request.resource.data))
-        || (possoAdministrar()
-          && uid != request.auth.uid
-          && request.resource.data.empresaId == minhaEmpresa()
-          && request.resource.data.perfil != 'gestor')
-      );
+      // Nos dois o e-mail do perfil é o da própria conta Google: é ele que liga o perfil ao
+      // convite dele (ninguém se refaz com o e-mail do convite de outra pessoa).
+      //
+      // VULN-03: existia um ramo (c) — "uso administrativo/testes" — em que quem administra
+      // criava usuarios/{uidQualquer} da própria empresa sem convite nenhum e sem
+      // emailVerificado(), com o campo email livre. Era o caminho do convite sem o convite:
+      // nada em convites/ para auditar depois, e um UID ligado à empresa sem que o dono do
+      // e-mail tivesse confirmado nada. O app nunca usou esse ramo — a tela Sistema →
+      // Usuários e acessos grava convites/{email} e a própria pessoa cria o perfil dela no
+      // 1º login — e as rotinas do servidor usam o Admin SDK, que não passa por estas
+      // regras. Quem não consegue confirmar o e-mail da conta Google é avisado pelo app
+      // (erroEmailNaoVerificado); não há atalho pelo administrador.
+      allow create: if logado() && acessosValidos(request.resource.data)
+        && request.auth.uid == uid
+        && request.resource.data.get('email', '') == meuEmail()
+        && (
+          (request.resource.data.perfil == 'gestor'
+            && empresaCriadaPorMim(request.resource.data.empresaId))
+          || (request.resource.data.get('ativo', true) == true
+            && conviteValeParaMim(request.resource.data))
+        );
 
       // Atualizar (nunca muda a empresa; acessos, quando vier, é null = tudo ou lista):
       //  - perfil de OUTRA pessoa da empresa, por um gestor:
@@ -196,7 +228,9 @@ service cloud.firestore {
           && request.resource.data.empresaId == resource.data.empresaId
           && (mantemPoderes()
             || (!ehDono(resource.data.empresaId, uid)
-              && (soDesligaCampo() || possoAdministrar()))))
+              && (soDesligaCampo()
+                || (possoAdministrar() && podeConcederAcessos(request.resource.data)
+                  && perfilValido(request.resource.data) && mantemEmail())))))
         || (request.auth.uid == uid
           && request.resource.data.empresaId == resource.data.empresaId
           && mantemObra()
@@ -232,21 +266,32 @@ service cloud.firestore {
         && request.resource.data.empresaId == minhaEmpresa()
         && request.resource.data.email == email
         && request.resource.data.perfil in ['gestor', 'encarregado']
-        && acessosValidos(request.resource.data);
+        && podeConcederAcessos(request.resource.data);
       allow update: if logado() && possoAdministrar()
         && email != meuEmail()
         && resource.data.empresaId == minhaEmpresa()
         && request.resource.data.empresaId == minhaEmpresa()
         && request.resource.data.email == email
         && request.resource.data.perfil in ['gestor', 'encarregado']
-        && acessosValidos(request.resource.data);
+        && podeConcederAcessos(request.resource.data);
       allow delete: if logado() && possoAdministrar() && resource.data.empresaId == minhaEmpresa();
+    }
+
+    // ── Empresas excluídas (LGPD-03) ───────────────────────────────────────
+    // Só a rotina do servidor (api/excluir-empresa, Admin SDK) escreve aqui. A lápide é
+    // gravada ANTES de apagar qualquer coisa e reserva o ID: sem ela, quem soubesse o ID
+    // criaria empresas/{id} com gestorUid próprio e herdaria o que sobrasse de uma
+    // exclusão interrompida.
+    match /empresasExcluidas/{empresaId} {
+      allow read, write: if false;
     }
 
     // ── Empresas ────────────────────────────────────────────────────────────
     match /empresas/{empresaId} {
-      // Qualquer usuário logado pode criar a SUA empresa (cadastro)
-      allow create: if logado() && request.resource.data.gestorUid == request.auth.uid;
+      // Qualquer usuário logado pode criar a SUA empresa (cadastro) — menos com o ID de uma
+      // empresa excluída: a lápide em empresasExcluidas/ reserva o ID para sempre
+      allow create: if logado() && request.resource.data.gestorUid == request.auth.uid
+        && !exists(/databases/$(database)/documents/empresasExcluidas/$(empresaId));
       allow get: if logado() && souDaEmpresa(empresaId);
       allow list: if false;
       // Só quem administra (acesso total ou área Sistema) edita o cadastro da empresa (e não troca o dono)

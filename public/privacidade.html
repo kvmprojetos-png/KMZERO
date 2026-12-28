@@ -7,24 +7,24 @@
     <meta name="description" content="Política de privacidade (LGPD) do KMZERO Obras, sistema de gestão de obras da KM Consultoria, Alegre/ES." />
     <meta name="robots" content="noindex, follow" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#081a21" />
+    <meta name="theme-color" content="#121417" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       // Mesmo tema da vitrine (chave própria _kmzero_tema_site; escuro é o padrão)
       try {
         if (localStorage.getItem("_kmzero_tema_site") === "claro") {
           document.documentElement.setAttribute("data-tema", "claro");
-          var mtc = document.querySelector('meta[name="theme-color"]'); if (mtc) mtc.content = "#f7fbfc";
+          var mtc = document.querySelector('meta[name="theme-color"]'); if (mtc) mtc.content = "#f5f5f2";
         }
       } catch (e) {}
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
       /* Tokens --km-*: espelho de src/tema.css (só os usados aqui) */
-      :root { --km-fundo: #081a21; --km-superficie: #0f242c; --km-superficie2: #163039; --km-borda: rgba(255,255,255,0.10); --km-contorno: #3fc1d6; --km-titulo: #eaf3f5; --km-texto: #d5e1e5; --km-texto2: #9fb3bb; --km-texto3: #7f939b; --ouro: #ffb830; --navy: #052f3d; color-scheme: dark; }
-      [data-tema="claro"] { --km-fundo: #f7fbfc; --km-superficie: #ffffff; --km-superficie2: #eef4f6; --km-borda: #e0e9ed; --km-contorno: #052f3d; --km-titulo: #052f3d; --km-texto: #22343b; --km-texto2: #5c6b73; --km-texto3: #6f7d84; color-scheme: light; }
+      :root { --km-fundo: #121417; --km-superficie: #1b1b1b; --km-superficie2: #232528; --km-borda: rgba(255,255,255,0.10); --km-contorno: #00b159; --km-titulo: #f5f5f2; --km-texto: #e3e3df; --km-texto2: #a8adb2; --km-texto3: #8b9096; --ouro: #009246; --navy: #1b1b1b; color-scheme: dark; }
+      [data-tema="claro"] { --km-fundo: #f5f5f2; --km-superficie: #ffffff; --km-superficie2: #eeeeea; --km-borda: #e2e2de; --km-contorno: #006b33; --km-titulo: #1b1b1b; --km-texto: #2b2f33; --km-texto2: #555b61; --km-texto3: #6c7278; color-scheme: light; }
       * { box-sizing: border-box; }
       html { background: var(--km-fundo); }
       body { margin: 0; padding-top: 64px; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 16px; line-height: 1.65; color: var(--km-texto); background: var(--km-fundo); -webkit-font-smoothing: antialiased; }
@@ -35,7 +35,7 @@
       .wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 16px; }
       .topo { position: fixed; top: 0; left: 0; right: 0; height: 64px; z-index: 50; background: var(--km-fundo); border-bottom: 1px solid var(--km-borda); }
       .topo .wrap { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-      .lockup { display: inline-flex; flex-direction: column; text-decoration: none; line-height: 1; padding: 10px 0; font-family: Barlow, Inter, sans-serif; }
+      .lockup { display: inline-flex; flex-direction: column; text-decoration: none; line-height: 1; padding: 10px 0; font-family: Montserrat, Inter, sans-serif; }
       .lockup b { font-weight: 800; font-size: 24px; letter-spacing: -.02em; color: var(--km-titulo); }
       .lockup b span { color: var(--ouro); }
       .lockup small { margin-top: 3px; font-family: Inter, sans-serif; font-size: 8px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--km-texto2); }
@@ -50,12 +50,12 @@
       [data-tema="claro"] #tema .sol { display: none; }
       main { padding: 48px 0 64px; }
       .rotulo { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--km-contorno); margin-bottom: 12px; }
-      h1 { font-family: Barlow, Inter, sans-serif; font-size: clamp(30px, 4vw, 44px); font-weight: 700; line-height: 1.1; color: var(--km-titulo); }
+      h1 { font-family: Montserrat, Inter, sans-serif; font-size: clamp(30px, 4vw, 44px); font-weight: 700; line-height: 1.1; color: var(--km-titulo); }
       .meta { margin-top: 10px; font-size: 14px; color: var(--km-texto3); }
       .doc { margin-top: 32px; background: var(--km-superficie); border: 1px solid var(--km-borda); border-radius: 16px; padding: 8px 22px; }
       .doc section { padding: 18px 0; border-top: 1px solid var(--km-borda); }
       .doc section:first-child { border-top: 0; }
-      .doc h2 { font-family: Barlow, Inter, sans-serif; font-size: 19px; font-weight: 700; color: var(--km-titulo); margin-bottom: 6px; }
+      .doc h2 { font-family: Montserrat, Inter, sans-serif; font-size: 19px; font-weight: 700; color: var(--km-titulo); margin-bottom: 6px; }
       .doc p { font-size: 15px; color: var(--km-texto); }
       .rodape { border-top: 1px solid var(--km-borda); padding: 20px 0; font-size: 13px; color: var(--km-texto2); }
       .rodape .wrap { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; }
@@ -82,17 +82,22 @@
         <span class="rotulo">KMZERO Obras</span>
         <h1>Política de Privacidade (LGPD)</h1>
         <p class="meta">Conforme Lei nº 13.709/2018 — Lei Geral de Proteção de Dados Pessoais</p>
+        <p class="meta">Última atualização: dezembro de 2026</p>
 
         <!-- Mesmo texto de src/screens/sistema.jsx (aba LGPD). Ao mudar lá, mudar aqui.
              Única diferença: em "Onde os dados ficam" não se afirma a região do data center (não verificada). -->
         <div class="doc">
           <section>
             <h2>Controlador dos dados</h2>
-            <p>KM CONSULTORIA, ASSESSORIA E SERVIÇOS DE ENGENHARIA LTDA · CNPJ 60.368.233/0001-73 · R. Pastor da Silva Colares, 148 — Guararema, Alegre-ES.</p>
+            <p>KM CONSULTORIA, ASSESSORIA E SERVIÇOS DE ENGENHARIA LTDA · CNPJ 60.368.233/0001-73 · R. Pastor da Silva Colares, 148 — Guararema, Alegre-ES. É a controladora dos dados das contas de acesso ao aplicativo. Os dados que cada empresa cliente cadastra sobre a própria equipe e as próprias obras são dela: a empresa é a controladora desses dados, e a KM CONSULTORIA atua como operadora, tratando-os apenas para prestar o serviço.</p>
           </section>
           <section>
             <h2>Quais dados coletamos</h2>
-            <p>Para funcionamento do aplicativo, coletamos: nome, e-mail e foto de perfil da conta Google de gestor e encarregados (nunca a senha, que fica só no Google); dados de trabalhadores cadastrados pelo gestor (nome, CPF, função, salário, fotos); dados das obras (localização, fotos, RDOs); dados de pedidos e fornecedores. Não coletamos dados sensíveis (saúde, biometria, opinião política) sem consentimento expresso.</p>
+            <p>Da conta de acesso: nome, e-mail e foto de perfil da conta Google (nunca a senha, que fica só no Google). Dos trabalhadores, cadastrados pela empresa: nome, CPF, RG, CTPS e PIS, data de nascimento, telefone, e-mail, endereço, estado civil, naturalidade, filiação, contato de emergência (nome, parentesco e telefone), função, salário ou diária, dados bancários e chave PIX, convênio de saúde, tipo sanguíneo e alergias ou condições médicas (esses três, opcionais), e fotos. Do dia a dia: presenças, faltas e atestados, adiantamentos, RDOs com fotos, pedidos, fornecedores e dados das obras. No registro de presença, o aplicativo pode mostrar na tela a localização do aparelho, se você permitir; ela não é gravada.</p>
+          </section>
+          <section>
+            <h2>Dados de saúde</h2>
+            <p>Atestados, exames ocupacionais (ASO), tipo sanguíneo e alergias ou condições médicas são dados de saúde, que a lei chama de sensíveis. Atestados e ASO são tratados para cumprir obrigações trabalhistas e de saúde e segurança do trabalho (LGPD, art. 11, II, a). Tipo sanguíneo e condições médicas são opcionais no cadastro e servem para o atendimento em caso de acidente (LGPD, art. 11, II, e): o tipo sanguíneo sai impresso no crachá, e as condições médicas, na ficha cadastral. O acesso a esses dados segue as áreas de cada pessoa no aplicativo. Não coletamos biometria nem dados sobre origem racial, religião ou opinião política.</p>
           </section>
           <section>
             <h2>Para que usamos seus dados</h2>
@@ -100,23 +105,23 @@
           </section>
           <section>
             <h2>Onde os dados ficam</h2>
-            <p>Os dados ficam armazenados localmente no aparelho do usuário e, quando autenticado pelo Firebase, em servidores do Google Cloud. O aplicativo não armazena senhas: a autenticação é feita pelo Google.</p>
+            <p>Na nuvem, em servidores do Google Cloud (Firebase); as funções do servidor do aplicativo rodam na Vercel. No aparelho, uma cópia fica no armazenamento do navegador para o aplicativo funcionar sem internet — sem criptografia própria, por isso proteja o aparelho com bloqueio de tela. Quando o acesso de alguém é desativado, o aplicativo apaga a cópia daquele aparelho assim que percebe a mudança; fica ali só o que ainda não chegou à nuvem e as fotos e os anexos que existem apenas naquele aparelho, para a empresa não perdê-los. O aplicativo não armazena senhas: o login é feito pelo Google.</p>
           </section>
           <section>
             <h2>Compartilhamento com terceiros</h2>
-            <p>Compartilhamos dados apenas com o Google (Firebase) para autenticação e armazenamento em nuvem. O Google segue rigorosos padrões de segurança e LGPD. Não há outros compartilhamentos.</p>
+            <p>Usamos três fornecedores, só para prestar o serviço: o Google (Firebase), para login, banco de dados, arquivos e notificações; a Vercel, para hospedar o aplicativo e as funções do servidor; e a Groq, apenas quando alguém usa o assistente de obras ou o diário com inteligência artificial e autoriza o envio naquela tela — vão o relato digitado ou os dados da obra necessários à resposta (nome, situação, cronograma, pedidos), não os cadastros de trabalhadores. No ditado por voz, quem converte o áudio em texto é o serviço de fala do próprio navegador. Esses fornecedores podem processar dados fora do Brasil. Não vendemos dados e não os usamos para publicidade.</p>
           </section>
           <section>
             <h2>Seus direitos como titular</h2>
-            <p>Você pode, a qualquer momento: solicitar confirmação dos dados que temos sobre você; pedir acesso aos seus dados; corrigir dados incompletos ou incorretos; solicitar exclusão de seus dados; revogar consentimento. Para exercer qualquer direito, escreva para <a href="mailto:kvmprojetos@gmail.com">kvmprojetos@gmail.com</a>.</p>
+            <p>Você pode pedir confirmação de que tratamos seus dados, acesso, correção, anonimização ou eliminação, portabilidade, informação sobre compartilhamentos e revogação de consentimento. Se você é trabalhador de uma empresa cliente, faça o pedido à empresa empregadora — ela é a controladora desses dados — e nós a apoiamos no atendimento. Nos demais casos, escreva para <a href="mailto:kvmprojetos@gmail.com">kvmprojetos@gmail.com</a>.</p>
           </section>
           <section>
             <h2>Tempo de armazenamento</h2>
-            <p>Mantemos seus dados enquanto sua conta estiver ativa. Após a exclusão da conta, os dados são removidos em até 30 dias, exceto quando houver obrigação legal de retenção (por exemplo, registros trabalhistas e fiscais conforme legislação aplicável).</p>
+            <p>Os dados ficam enquanto a empresa usar o aplicativo. Para excluir uma foto, o escritório a apaga na Galeria, também a pedido de quem a enviou: ela sai da nuvem e de todos os aparelhos. Para excluir a empresa inteira, o dono pede pelo e-mail kvmprojetos@gmail.com: confirmado o pedido, apagamos obras, equipe, lançamentos, fotos, backups do servidor e os acessos de todas as pessoas, e o identificador da empresa nunca é reaproveitado. Cópias de segurança internas dos fornecedores seguem os prazos de exclusão deles. Registros trabalhistas e fiscais têm prazos legais de guarda, que são obrigação da empresa empregadora: por isso pedimos que ela baixe o backup antes da exclusão.</p>
           </section>
           <section>
             <h2>Segurança</h2>
-            <p>Utilizamos criptografia, autenticação segura e controle de acesso para proteger seus dados. Mesmo assim, nenhum sistema é 100% seguro. Em caso de incidente, comunicamos os titulares afetados conforme exige a LGPD.</p>
+            <p>Usamos conexão criptografada (HTTPS), criptografia dos dados guardados nos servidores do Google, login pela conta Google e controle de acesso por áreas, conferido também no servidor. A cópia no aparelho não tem criptografia própria (veja “Onde os dados ficam”). Nenhum sistema é 100% seguro; em caso de incidente que possa trazer risco aos titulares, comunicamos a ANPD e os afetados, como exige a LGPD.</p>
           </section>
           <section>
             <h2>Cookies e rastreamento</h2>
@@ -143,7 +148,7 @@
         var h = document.documentElement, btn = document.getElementById("tema");
         function aplicar(t) {
           if (t === "claro") h.setAttribute("data-tema", "claro"); else h.removeAttribute("data-tema");
-          var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "claro" ? "#f7fbfc" : "#081a21";
+          var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "claro" ? "#f5f5f2" : "#121417";
           btn.setAttribute("aria-label", t === "claro" ? "Mudar para tema escuro" : "Mudar para tema claro");
         }
         aplicar(h.getAttribute("data-tema") === "claro" ? "claro" : "escuro");

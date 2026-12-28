@@ -1,15 +1,17 @@
 import { CATEGORIAS_FORNECEDOR } from "./midia.jsx";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend } from "recharts";
-import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T } from "../theme.js";
+import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, N, ACAO, labelS, inputS, dateS, selS, bigBtn, css, T } from "../theme.js";
 import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm } from "../utils.js";
 import { cloudRefs, enviarFotoNuvem, observarFotosNuvem, semUndefined, enviarDocNuvem, removerDocNuvem, observarColecaoNuvem, store } from "../lib/store.js";
 import { FILE_DB_VERSION, FILE_STORE_NAME, openFileDB, fileStore, lerArquivoComoBase64, formatarTamanhoBytes, iconePorTipoArquivo } from "../lib/fileStore.js";
 import { carregarScript, carregarPDFLibs, KM_PDF_PAGE_CSS, KM_PDF_CSS, gerarHeaderHTML, gerarFooterHTML, gerarAssinaturasHTML, fmtQtd, abrirOuBaixarHTML } from "../lib/pdf.js";
-import { reduzirImagem } from "../lib/imagem.js";
+import { useFotoDoFormulario } from "../lib/useFotoDoFormulario.js";
 import { DEFAULT_FORNECEDORES, DEFAULT_OBRAS, DEFAULT_TRABALHADORES, gerarDadosMes30Dias, DEFAULT_EQUIPS, CARGOS, detectarUnidade, CATALOGO_KM_FULL, CAT_KM_BUSCA, CAT_KM_CATEGORIAS, CAT_KM_SUBCATEGORIAS, MATERIAIS_BANCO_DETALHADO, MATERIAIS_BANCO, MATERIAIS, CATALOGO_FROTA, CATALOGO_FROTA_NOMES, CATALOGO_EQUIPAMENTOS, CATALOGO_EQUIPAMENTOS_NOMES, MATERIAL_INFO, EQUIP_COLOR, STATUS_COLOR, EMPRESA_TEMPLATE, DEFAULT_FUNC_ESCRITORIO, DEFAULT_ATIVOS, VALOR_HORA_CARGO } from "../data/catalogos.js";
-import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade } from "../components/ui.jsx";
+import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade, IconeLixeira } from "../components/ui.jsx";
 import { normId, mesmoId } from "../lib/ids.js";
+import { valorDigitado } from "../lib/folha.js";
+import { valorDoPedido } from "../lib/custos.js";
 
 export function TelaMaterial({ obra, usuario, onBack, onAddPedido }) {
   const [itens, setItens] = useState([]); // CESTA: lista de itens do pedido
@@ -145,7 +147,7 @@ export function TelaMaterial({ obra, usuario, onBack, onAddPedido }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
       <KMHeader title="Solicitar Material" sub={obra.nome} onBack={onBack} right={
-        totalItens > 0 ? <div style={{ background: GOLD, color: "#fff", borderRadius: 14, padding: "4px 10px", fontWeight: 800, fontSize: 12 }}>🛒 {totalItens}</div> : null
+        totalItens > 0 ? <div style={{ background: ACAO, color: "#fff", borderRadius: 14, padding: "4px 10px", fontWeight: 700, fontSize: 12 }}>{totalItens} no carrinho</div> : null
       } />
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
         {ok ? (
@@ -168,7 +170,7 @@ export function TelaMaterial({ obra, usuario, onBack, onAddPedido }) {
           <>
             {/* CESTA — itens já adicionados */}
             {itens.length > 0 && (
-              <div style={{ background: T.superficie, borderRadius: 14, padding: 12, boxShadow: T.sombra, marginBottom: 12, borderLeft: `4px solid ${GREEN}` }}>
+              <div style={{ background: T.superficie, borderRadius: 14, padding: 12, boxShadow: T.sombra, marginBottom: 12, border: `1px solid ${T.borda}` }}>
                 <div style={{ display: "flex", alignItems: "center", marginBottom: 8 }}>
                   <div style={{ flex: 1, fontWeight: 800, color: T.titulo, fontSize: 13 }}>🛒 Cesta de pedido ({totalItens})</div>
                   <button onClick={() => { confirmar("Limpar todos os itens?", () => { setItens([]); }); }} style={{ background: "none", border: "none", color: RED, fontSize: 11, cursor: "pointer", fontWeight: 700 }}>Limpar</button>
@@ -180,7 +182,7 @@ export function TelaMaterial({ obra, usuario, onBack, onAddPedido }) {
                       <div style={{ fontSize: 11, color: GREEN, fontWeight: 700, marginTop: 2 }}>📏 {i.qtd}</div>
                       {i.obs && <div style={{ fontSize: 10, color: T.texto2, marginTop: 2, fontStyle: "italic" }}>obs: {i.obs}</div>}
                     </div>
-                    <button onClick={() => removerItem(i.idLocal)} style={{ background: "none", border: "none", color: T.desabilitado, fontSize: 16, cursor: "pointer", padding: 4 }}>🗑️</button>
+                    <button title="Remover" className="km-botao-remover" onClick={() => removerItem(i.idLocal)} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
                   </div>
                 ))}
               </div>
@@ -189,7 +191,7 @@ export function TelaMaterial({ obra, usuario, onBack, onAddPedido }) {
             {/* FORM ADICIONAR ITEM */}
             <div style={{ background: T.superficie, borderRadius: 14, padding: 14, boxShadow: T.sombra, marginBottom: 12 }}>
               <div style={{ fontSize: 12, color: T.titulo, fontWeight: 800, marginBottom: 8 }}>➕ Adicionar item</div>
-              <label style={labelS}>🔍 Buscar material</label>
+              <label style={labelS}>Buscar material</label>
               <input
                 value={mat || busca}
                 onChange={e => { setBusca(e.target.value); setMat(""); setMarca(""); }}
@@ -216,12 +218,12 @@ export function TelaMaterial({ obra, usuario, onBack, onAddPedido }) {
                     sugestoes.map(s => (
                       <div key={(s.idCatalogo || "") + s.nome} onClick={() => selecionarMaterial(s.nome)} style={{ padding: "10px 12px", cursor: "pointer", borderBottom: `1px solid ${T.borda}`, background: s.doCatalogo ? T.avisoFundo : "transparent" }}>
                         <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
-                          {s.doCatalogo && <span style={{ fontSize: 9, background: "#854d0e", color: "#fff", padding: "1px 5px", borderRadius: 3, fontWeight: 800, flexShrink: 0, marginTop: 1 }}>PRO</span>}
+                          {s.doCatalogo && <span style={{ fontSize: 9, background: "#7b4400", color: "#fff", padding: "1px 5px", borderRadius: 3, fontWeight: 800, flexShrink: 0, marginTop: 1 }}>PRO</span>}
                           <div style={{ flex: 1, fontSize: 13, color: T.titulo, fontWeight: 600, lineHeight: 1.3 }}>{s.nome}</div>
                         </div>
                         <div style={{ fontSize: 10, color: T.texto2, marginTop: 3, display: "flex", gap: 6, flexWrap: "wrap" }}>
                           {s.idCatalogo && <span style={{ fontFamily: "monospace", background: T.avisoFundo, padding: "1px 5px", borderRadius: 3, color: T.avisoTexto, fontWeight: 700 }}>{s.idCatalogo}</span>}
-                          <span style={{ background: T.infoFundo, padding: "1px 6px", borderRadius: 4, color: BLUE }}>{s.cat}</span>
+                          <span style={{ background: T.infoFundo, padding: "1px 6px", borderRadius: 4, color: T.infoTexto }}>{s.cat}</span>
                           <span style={{ color: ORANGE, fontWeight: 600 }}>📏 {s.un}</span>
                           {s.marcas && s.marcas.length > 0 && <span>🏷️ {s.marcas.length} marca(s)</span>}
                         </div>
@@ -239,7 +241,7 @@ export function TelaMaterial({ obra, usuario, onBack, onAddPedido }) {
               {/* MARCA */}
               {mat && marcasDisponiveis.length > 0 && (
                 <>
-                  <label style={labelS}>🏷️ Marca preferida (opcional)</label>
+                  <label style={labelS}>Marca preferida (opcional)</label>
                   <select value={marca} onChange={e => setMarca(e.target.value)} style={selS}>
                     <option value="">— Sem preferência (qualquer marca) —</option>
                     {marcasDisponiveis.map(mk => <option key={mk} value={mk}>{mk}</option>)}
@@ -250,14 +252,14 @@ export function TelaMaterial({ obra, usuario, onBack, onAddPedido }) {
               {/* QUANTIDADE */}
               {mat && (
                 <>
-                  <label style={labelS}>📏 Quantidade <span style={{ color: ORANGE, fontSize: 10, fontWeight: 600 }}>(unidade detectada)</span></label>
+                  <label style={labelS}>Quantidade <span style={{ color: ORANGE, fontSize: 10, fontWeight: 600 }}>(unidade detectada)</span></label>
                   <div style={{ display: "flex", gap: 8 }}>
                     <input value={qtd} onChange={e => setQtd(e.target.value)} placeholder="Ex: 10" type="number" style={{ ...inputS, flex: 1, marginBottom: 0 }} />
                     <select value={unid} onChange={e => setUnid(e.target.value)} style={{ ...selS, flex: 1, marginBottom: 0 }}>
                       {["sacos", "m²", "m³", "kg", "ton", "unidades", "litros", "barras", "rolos", "metros", "peças"].map(u => <option key={u}>{u}</option>)}
                     </select>
                   </div>
-                  <label style={labelS}>📝 Observação do item (opcional)</label>
+                  <label style={labelS}>Observação do item (opcional)</label>
                   <input value={obs} onChange={e => setObs(e.target.value)} placeholder="Ex: cor branca, urgente..." style={inputS} />
 
                   <button onClick={adicionarNaCesta} disabled={!mat || !qtd} style={{
@@ -275,13 +277,13 @@ export function TelaMaterial({ obra, usuario, onBack, onAddPedido }) {
             {itens.length > 0 && (
               <>
                 <div style={{ background: T.superficie, borderRadius: 14, padding: 14, boxShadow: T.sombra, marginBottom: 12 }}>
-                  <label style={labelS}>📝 Observação geral do pedido (opcional)</label>
+                  <label style={labelS}>Observação geral do pedido (opcional)</label>
                   <textarea value={obsGeral} onChange={e => setObsGeral(e.target.value)} rows={2} placeholder="Ex: entregar até sexta, urgente, etc." style={{ ...inputS, resize: "none", fontFamily: "inherit", marginBottom: 0 }} />
                 </div>
 
                 <div style={{ display: "flex", gap: 10 }}>
                   <button onClick={onBack} style={{ flex: 1, padding: "14px", borderRadius: 10, border: "none", background: T.superficie2, color: T.titulo, fontWeight: 800, cursor: "pointer", fontSize: 14 }}>Cancelar</button>
-                  <button onClick={enviarPedido} style={{ flex: 2, padding: "14px", borderRadius: 10, border: "none", background: GREEN, color: "#fff", fontWeight: 800, cursor: "pointer", fontSize: 14, boxShadow: "0 4px 14px rgba(42,168,79,0.3)" }}>
+                  <button onClick={enviarPedido} style={{ flex: 2, padding: "14px", borderRadius: 10, border: "none", background: ACAO, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 14, fontFamily: "inherit" }}>
                     📤 Enviar Pedido ({totalItens} {totalItens === 1 ? "item" : "itens"})
                   </button>
                 </div>
@@ -315,7 +317,9 @@ export async function carimbarFoto(dataUrl, info) {
   // info: { numero, obra, autor, data, hora }
   return new Promise((resolve) => {
     const img = new Image();
-    img.onload = () => {
+    // Celular sem memória: o desenho falha, e sem esta saída o fechamento do dia ficava preso em "enviando". A foto segue sem carimbo.
+    img.onload = () => { try { desenhar(); } catch (e) { console.warn("carimbarFoto:", e); resolve(dataUrl); } };
+    const desenhar = () => {
       // Reduz para no máximo 1600 px no lado maior: cabe com folga no limite do Storage (10 MB)
       // e no armazenamento do celular, sem perder utilidade para foto de obra.
       const LADO_MAX = 1600;
@@ -326,6 +330,7 @@ export async function carimbarFoto(dataUrl, info) {
       canvas.width = W;
       canvas.height = H;
       const ctx = canvas.getContext("2d");
+      const DOURADO = "#f5a623"; // fica gravado na imagem: precisa ser lido sobre a faixa preta
 
       // Desenha imagem (já redimensionada)
       ctx.drawImage(img, 0, 0, W, H);
@@ -363,12 +368,12 @@ export async function carimbarFoto(dataUrl, info) {
       ctx.fill();
 
       // Borda dourada fina
-      ctx.strokeStyle = "#f5a623";
+      ctx.strokeStyle = DOURADO;
       ctx.lineWidth = Math.max(2, Math.round(fontePx / 12));
       ctx.stroke();
 
       // Texto — Linha 1: KMZERO + data/hora
-      ctx.fillStyle = "#f5a623";
+      ctx.fillStyle = DOURADO;
       ctx.font = `bold ${fontePx}px Arial, sans-serif`;
       ctx.textBaseline = "top";
       ctx.fillText("KMZERO", rodapeX + padding, rodapeY + padding);
@@ -384,7 +389,7 @@ export async function carimbarFoto(dataUrl, info) {
       ctx.fillStyle = "#fff";
       ctx.font = `bold ${Math.round(fontePx * 0.95)}px Arial, sans-serif`;
       const numeroTxt = `Foto #${String(info.numero).padStart(3, "0")}`;
-      ctx.fillStyle = "#f5a623";
+      ctx.fillStyle = DOURADO;
       ctx.fillText(numeroTxt, rodapeX + padding, rodapeY + padding + linhaAltura);
       const numWidth = ctx.measureText(numeroTxt).width;
 
@@ -456,12 +461,12 @@ export function TelaFornecedores({ fornecedores = [], onBack, onAdd, onEditar, o
         || f.cnpj?.includes(q)
         || f.telefone?.includes(q);
     })
-    .sort((a, b) => a.nome.localeCompare(b.nome));
+    .sort((a, b) => String(a.nome || "").localeCompare(String(b.nome || "")));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
       <KMHeader title="Fornecedores" sub={`${fornecedores.length} cadastrado(s)`} onBack={onBack} right={
-        <button onClick={abrirNovo} style={{ background: GOLD, color: "#fff", border: "none", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 12, fontWeight: 700 }}>+ Novo</button>
+        <button onClick={abrirNovo} style={{ background: ACAO, color: "#fff", border: "1px solid transparent", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 12, fontWeight: 700, fontFamily: "inherit" }}>+ Novo</button>
       } />
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
 
@@ -486,7 +491,7 @@ export function TelaFornecedores({ fornecedores = [], onBack, onAdd, onEditar, o
         ) : (
           <Grade min={300} gap={8} style={{ marginBottom: 8 }}>
           {filtrados.map(f => (
-            <div key={f.id} onClick={() => abrirEdit(f)} style={{ background: T.superficie, borderRadius: 12, padding: 12, boxShadow: T.sombra, borderLeft: `4px solid ${BLUE}`, cursor: "pointer" }}>
+            <div key={f.id} onClick={() => abrirEdit(f)} style={{ background: T.superficie, borderRadius: 12, padding: 12, boxShadow: T.sombra, border: `1px solid ${T.borda}`, cursor: "pointer" }}>
               <div style={{ display: "flex", alignItems: "flex-start" }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
@@ -498,7 +503,7 @@ export function TelaFornecedores({ fornecedores = [], onBack, onAdd, onEditar, o
                   {f.contato && <div style={{ fontSize: 11, color: T.texto, marginTop: 4 }}>👤 {f.contato}</div>}
                   {(f.telefone || f.whatsapp) && (
                     <div style={{ display: "flex", gap: 8, marginTop: 4 }} onClick={e => e.stopPropagation()}>
-                      {f.telefone && <a href={`tel:${f.telefone.replace(/\D/g, "")}`} style={{ fontSize: 10, color: BLUE, textDecoration: "none", fontWeight: 600 }}>📞 {f.telefone}</a>}
+                      {f.telefone && <a href={`tel:${f.telefone.replace(/\D/g, "")}`} style={{ fontSize: 10, color: T.acento, textDecoration: "none", fontWeight: 600 }}>📞 {f.telefone}</a>}
                       {f.whatsapp && <a href={`https://wa.me/55${f.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener" style={{ fontSize: 10, color: GREEN, textDecoration: "none", fontWeight: 600 }}>💬 WhatsApp</a>}
                       {f.email && <a href={`mailto:${f.email}`} style={{ fontSize: 10, color: ORANGE, textDecoration: "none", fontWeight: 600 }}>📧 Email</a>}
                     </div>
@@ -515,43 +520,43 @@ export function TelaFornecedores({ fornecedores = [], onBack, onAdd, onEditar, o
 
       {/* MODAL */}
       <Modal show={modal} title={editandoId ? "Editar Fornecedor" : "Novo Fornecedor"} onClose={() => setModal(false)}>
-        <label style={labelS}>🏪 Nome (apelido / como você chama)</label>
+        <label style={labelS}>Nome (apelido / como você chama)</label>
         <input value={form.nome} onChange={e => set("nome", e.target.value)} placeholder="Ex: Casa do Pedreiro" style={inputS} />
 
-        <label style={labelS}>📋 Razão Social</label>
+        <label style={labelS}>Razão Social</label>
         <input value={form.razaoSocial} onChange={e => set("razaoSocial", e.target.value)} placeholder="Ex: Casa do Pedreiro Comércio LTDA" style={inputS} />
 
-        <label style={labelS}>🏛️ CNPJ</label>
+        <label style={labelS}>CNPJ</label>
         <input value={form.cnpj} onChange={e => set("cnpj", e.target.value)} placeholder="00.000.000/0001-00" style={inputS} />
 
-        <label style={labelS}>🏷️ Categoria</label>
+        <label style={labelS}>Categoria</label>
         <select value={form.categoria} onChange={e => set("categoria", e.target.value)} style={selS}>
           <option value="">— Selecione —</option>
           {CATEGORIAS_FORNECEDOR.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
 
-        <label style={labelS}>👤 Pessoa de contato</label>
+        <label style={labelS}>Pessoa de contato</label>
         <input value={form.contato} onChange={e => set("contato", e.target.value)} placeholder="Ex: João, vendedor" style={inputS} />
 
-        <label style={labelS}>📞 Telefone fixo</label>
+        <label style={labelS}>Telefone fixo</label>
         <input value={form.telefone} onChange={e => set("telefone", e.target.value)} placeholder="(28) 0000-0000" style={inputS} />
 
-        <label style={labelS}>💬 WhatsApp</label>
+        <label style={labelS}>WhatsApp</label>
         <input value={form.whatsapp} onChange={e => set("whatsapp", e.target.value)} placeholder="(28) 9 0000-0000" style={inputS} />
 
-        <label style={labelS}>📧 Email</label>
+        <label style={labelS}>Email</label>
         <input value={form.email} onChange={e => set("email", e.target.value)} placeholder="contato@fornecedor.com.br" type="email" style={inputS} />
 
-        <label style={labelS}>📍 Endereço</label>
+        <label style={labelS}>Endereço</label>
         <input value={form.endereco} onChange={e => set("endereco", e.target.value)} placeholder="Rua, cidade" style={inputS} />
 
-        <label style={labelS}>📝 Observações</label>
+        <label style={labelS}>Observações</label>
         <textarea value={form.obs} onChange={e => set("obs", e.target.value)} rows={2} placeholder="Forma de pagamento usual, prazo médio, etc" style={{ ...inputS, fontFamily: "inherit", resize: "none" }} />
 
         {editandoId && (
-          <button onClick={() => { confirmar(`Excluir "${form.nome}"?`, () => { onRemover(editandoId); setModal(false); }) }} style={{ width: "100%", padding: 10, background: T.erroFundo, color: RED, border: `1px solid ${RED}33`, borderRadius: 10, fontWeight: 700, cursor: "pointer", fontSize: 12, marginBottom: 8 }}>🗑️ Excluir Fornecedor</button>
+          <button onClick={() => { confirmar(`Excluir "${form.nome}"?`, () => { onRemover(editandoId); setModal(false); }) }} style={{ width: "100%", padding: 10, background: T.erroFundo, color: T.erroTexto, border: `1px solid ${T.erroBorda}`, borderRadius: 10, fontWeight: 700, cursor: "pointer", fontSize: 12, marginBottom: 8 }}><IconeLixeira tam={14} /> Excluir Fornecedor</button>
         )}
-        <Btn label="💾 SALVAR" color={GREEN} onClick={salvar} />
+        <Btn label="SALVAR" color={GREEN} onClick={salvar} />
       </Modal>
     </div>
   );
@@ -561,10 +566,34 @@ export function TelaFornecedores({ fornecedores = [], onBack, onAdd, onEditar, o
    GALERIA DE FOTOS POR OBRA
 ════════════════════════════════════ */
 
+/* Valor da compra, digitado ao aprovar (ou depois, no pedido aprovado). É o que alimenta "Materiais" nos Custos:
+   sem este campo os Custos pediam um valor que não havia onde informar. Não vai no PDF do fornecedor. */
+const emReais = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export function CampoValorPedido({ valor, onChange }) {
+  return (
+    <>
+      <label style={labelS}>Valor total da compra (R$) — opcional</label>
+      <input data-test="pedido-valor" value={valor} onChange={e => onChange(e.target.value)} inputMode="decimal" placeholder="Ex: 1.250,50" style={{ ...inputS, marginBottom: 4 }} />
+      <div style={{ fontSize: 10, color: T.texto2, marginBottom: 10 }}>Entra nos Custos da obra. Não aparece no PDF do fornecedor. Pode ser informado depois.</div>
+    </>
+  );
+}
+
 export function TelaPedidoDetalhe({ pedido, obras, empresa, onBack, onAprovar, onNegar, onRemover, onEditar }) {
   const [modal, setModal] = useState(false);
   const [formaPag, setFormaPag] = useState(pedido.formaPagamento || "");
   const [prazo, setPrazo] = useState(pedido.prazoEntrega || "");
+  const valorAtual = valorDoPedido(pedido);
+  const emTexto = v => v === null ? "" : v.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+  const [valorPedido, setValorPedido] = useState(emTexto(valorAtual));
+  const [modalValor, setModalValor] = useState(false);
+
+  const salvarValor = () => {
+    const v = valorDigitado(valorPedido);
+    if (v === null) { alert("⚠️ Valor não reconhecido. Digite só o número, por exemplo 1.250,50."); return; }
+    onEditar({ ...pedido, valor: v === "" ? null : v });
+    setModalValor(false);
+  };
 
   // EDIÇÃO de itens antes de aprovar/negar
   const [modalEdicao, setModalEdicao] = useState(false);
@@ -602,8 +631,10 @@ export function TelaPedidoDetalhe({ pedido, obras, empresa, onBack, onAprovar, o
   const statusLabel = pedido.status === "Aprovado" ? "✓ Aprovado" : pedido.status === "Negado" ? "✕ Negado" : "⏳ Aguardando";
 
   const aprovar = () => {
+    const v = valorDigitado(valorPedido);
+    if (v === null) { alert("⚠️ Valor não reconhecido. Digite só o número, por exemplo 1.250,50."); return; }
     const pedidoCompleto = { ...pedido, formaPagamento: formaPag, prazoEntrega: prazo, status: "Aprovado" };
-    onAprovar(pedido.id, { formaPagamento: formaPag, prazoEntrega: prazo });
+    onAprovar(pedido.id, { formaPagamento: formaPag, prazoEntrega: prazo, ...(v ? { valor: v } : {}) });
     setTimeout(() => {
       try { gerarSolicitacaoPedidoPDF(pedidoCompleto, obra, empresa); }
       catch (e) { alert("✅ Aprovado! Erro ao gerar PDF: " + e.message); }
@@ -641,7 +672,7 @@ export function TelaPedidoDetalhe({ pedido, obras, empresa, onBack, onAprovar, o
           <div style={{ display: "flex", alignItems: "center", marginBottom: 8 }}>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 11, opacity: 0.85, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>Pedido Nº {numeroPedido}</div>
-              <div style={{ fontSize: 18, fontWeight: 900, marginTop: 2 }}>{pedido.obra}</div>
+              <div style={{ fontSize: 18, fontWeight: 800, marginTop: 2 }}>{pedido.obra}</div>
             </div>
             <div style={{ background: "rgba(255,255,255,0.25)", padding: "4px 10px", borderRadius: 10, fontSize: 11, fontWeight: 800 }}>{statusLabel}</div>
           </div>
@@ -652,11 +683,11 @@ export function TelaPedidoDetalhe({ pedido, obras, empresa, onBack, onAprovar, o
 
         {/* INFO DA OBRA / ENTREGA */}
         <div style={{ background: T.superficie, borderRadius: 12, padding: 14, marginBottom: 10, boxShadow: T.sombra }}>
-          <div style={{ fontSize: 11, color: T.texto2, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700, marginBottom: 6 }}>📍 Entregar em</div>
+          <div style={{ fontSize: 11, color: T.texto2, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700, marginBottom: 6 }}>Entregar em</div>
           <div style={{ fontSize: 14, fontWeight: 700, color: T.titulo }}>{obra?.nome || "—"}</div>
           {obra?.endereco && <div style={{ fontSize: 12, color: T.texto, marginTop: 4 }}>📌 {obra.endereco}</div>}
           {obra?.refLocal && <div style={{ fontSize: 11, color: T.texto2, marginTop: 2, fontStyle: "italic" }}>Ref: {obra.refLocal}</div>}
-          {obra?.local && <div style={{ fontSize: 11, color: T.texto2, marginTop: 2 }}>📍 {obra.local}</div>}
+          {obra?.local && <div style={{ fontSize: 11, color: T.texto2, marginTop: 2 }}>{obra.local}</div>}
           {(obra?.lat && obra?.lng) && (
             <a href={`https://maps.google.com/?q=${obra.lat},${obra.lng}`} target="_blank" rel="noopener" style={{ display: "inline-block", marginTop: 6, padding: "4px 10px", background: BLUE, color: "#fff", borderRadius: 6, fontSize: 11, fontWeight: 700, textDecoration: "none" }}>📡 Ver no Mapa</a>
           )}
@@ -676,7 +707,7 @@ export function TelaPedidoDetalhe({ pedido, obras, empresa, onBack, onAprovar, o
                 <div style={{ background: NAVY, color: "#fff", width: 22, height: 22, borderRadius: 11, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, marginRight: 8, flexShrink: 0, marginTop: 2 }}>{i + 1}</div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 14, fontWeight: 700, color: T.titulo }}>{it.materialBase || it.material}</div>
-                  {it.marca && <div style={{ fontSize: 11, color: BLUE, fontWeight: 600, marginTop: 2 }}>🏷️ Marca: {it.marca}</div>}
+                  {it.marca && <div style={{ fontSize: 11, color: T.texto2, fontWeight: 600, marginTop: 2 }}>🏷️ Marca: {it.marca}</div>}
                   {it.categoria && <div style={{ fontSize: 10, color: T.texto2, marginTop: 2 }}>{it.categoria}</div>}
                   {it.obs && <div style={{ fontSize: 11, color: T.texto2, marginTop: 4, fontStyle: "italic" }}>📝 {it.obs}</div>}
                 </div>
@@ -695,13 +726,17 @@ export function TelaPedidoDetalhe({ pedido, obras, empresa, onBack, onAprovar, o
         )}
 
         {/* DADOS DE PAGAMENTO (se aprovado) */}
-        {pedido.status === "Aprovado" && (pedido.formaPagamento || pedido.prazoEntrega) && (
+        {pedido.status === "Aprovado" && (
           <div style={{ background: T.sucessoFundo, borderRadius: 12, padding: 14, marginBottom: 10, borderLeft: `4px solid ${GREEN}` }}>
             <div style={{ fontSize: 11, color: T.sucessoTexto, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700, marginBottom: 6 }}>💰 Pagamento e prazo</div>
             <div style={{ fontSize: 12, color: T.sucessoTexto }}>
               <div><b>Forma:</b> {pedido.formaPagamento || "—"}</div>
               <div><b>Prazo:</b> {pedido.prazoEntrega || "—"}</div>
+              <div><b>Valor:</b> {valorAtual === null ? "não informado (a compra não entra nos Custos)" : emReais(valorAtual)}</div>
             </div>
+            {onEditar && (
+              <button onClick={() => { setValorPedido(emTexto(valorAtual)); setModalValor(true); }} style={{ marginTop: 8, padding: "6px 12px", background: T.superficie, color: T.sucessoTexto, border: `1px solid ${T.sucessoTexto}`, borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{valorAtual === null ? "Informar valor" : "Corrigir valor"}</button>
+            )}
           </div>
         )}
 
@@ -711,17 +746,17 @@ export function TelaPedidoDetalhe({ pedido, obras, empresa, onBack, onAprovar, o
           <div className="km-chips" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {pedido.status === "Aguardando" ? (
             <>
-              <Btn label="✏️ Editar Itens do Pedido" color={T.infoFundo} text={BLUE} onClick={abrirEdicao} style={{ border: `1.5px solid ${BLUE}`, boxShadow: "none" }} />
-              <Btn label="✓ Aprovar e gerar PDF do pedido" color={GREEN} onClick={() => setModal(true)} />
-              <Btn label="✕ Negar Pedido" color={T.superficie} text={RED} onClick={negarPedido} style={{ border: `1.5px solid ${RED}`, boxShadow: "none" }} />
+              <Btn label="Editar Itens do Pedido" color={T.infoFundo} text={BLUE} onClick={abrirEdicao} style={{ border: `1.5px solid ${BLUE}`, boxShadow: "none" }} />
+              <Btn label="Aprovar e gerar PDF do pedido" color={GREEN} onClick={() => setModal(true)} />
+              <Btn label="Negar Pedido" color={T.superficie} text={RED} onClick={negarPedido} style={{ border: `1.5px solid ${RED}`, boxShadow: "none" }} />
             </>
           ) : pedido.status === "Aprovado" ? (
             <>
-              <Btn label="📥 Baixar / Enviar Pedido (PDF A6)" color={NAVY} onClick={baixarPDF} />
-              <Btn label="🗑️ Excluir Pedido" color={T.superficie} text={RED} onClick={removerPedido} style={{ border: `1px solid ${RED}33`, boxShadow: "none" }} />
+              <Btn label="Baixar / Enviar Pedido (PDF A6)" color={NAVY} onClick={baixarPDF} />
+              <Btn label="Excluir Pedido" color={T.superficie} text={RED} onClick={removerPedido} style={{ border: `1px solid ${RED}33`, boxShadow: "none" }} />
             </>
           ) : (
-            <Btn label="🗑️ Excluir Pedido" color={T.superficie} text={RED} onClick={removerPedido} style={{ border: `1px solid ${RED}33`, boxShadow: "none" }} />
+            <Btn label="Excluir Pedido" color={T.superficie} text={RED} onClick={removerPedido} style={{ border: `1px solid ${RED}33`, boxShadow: "none" }} />
           )}
           </div>
         </div>
@@ -729,12 +764,12 @@ export function TelaPedidoDetalhe({ pedido, obras, empresa, onBack, onAprovar, o
       <KMFooter />
 
       {/* MODAL APROVAÇÃO */}
-      <Modal show={modal} title="✓ Aprovar Pedido" onClose={() => setModal(false)}>
+      <Modal show={modal} title="Aprovar Pedido" onClose={() => setModal(false)}>
         <div style={{ background: T.avisoFundo, borderRadius: 8, padding: 10, marginBottom: 12, fontSize: 11, color: T.avisoTexto }}>
           💡 Preencha forma de pagamento e prazo para gerar a Solicitação de Pedido (PDF A6) que vai pro fornecedor.
         </div>
 
-        <label style={labelS}>💰 Forma de pagamento</label>
+        <label style={labelS}>Forma de pagamento</label>
         <select value={formaPag} onChange={e => setFormaPag(e.target.value)} style={selS}>
           <option value="">— Selecione —</option>
           <option>À vista</option>
@@ -748,17 +783,24 @@ export function TelaPedidoDetalhe({ pedido, obras, empresa, onBack, onAprovar, o
           <option>A combinar</option>
         </select>
 
-        <label style={labelS}>📅 Prazo de entrega</label>
+        <label style={labelS}>Prazo de entrega</label>
         <input value={prazo} onChange={e => setPrazo(e.target.value)} placeholder="Ex: até 05/05/2026" style={inputS} />
+
+        <CampoValorPedido valor={valorPedido} onChange={setValorPedido} />
 
         <div style={{ display: "flex", gap: 6 }}>
           <button onClick={() => setModal(false)} style={{ flex: 1, padding: 11, borderRadius: 8, border: "none", background: T.superficie2, color: T.titulo, fontWeight: 700, cursor: "pointer", fontSize: 12 }}>Cancelar</button>
-          <button onClick={aprovar} style={{ flex: 2, padding: 11, borderRadius: 8, border: "none", background: GREEN, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 12 }}>✓ Aprovar e Gerar PDF</button>
+          <button onClick={aprovar} style={{ flex: 2, padding: 11, borderRadius: 8, border: "none", background: ACAO, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 12, fontFamily: "inherit" }}>Aprovar e gerar PDF</button>
         </div>
       </Modal>
 
+      <Modal show={modalValor} title="Valor da compra" onClose={() => setModalValor(false)}>
+        <CampoValorPedido valor={valorPedido} onChange={setValorPedido} />
+        <Btn label="SALVAR VALOR" color={GREEN} onClick={salvarValor} />
+      </Modal>
+
       {/* MODAL EDIÇÃO */}
-      <Modal show={modalEdicao} title="✏️ Editar Pedido" onClose={() => setModalEdicao(false)}>
+      <Modal show={modalEdicao} title="Editar Pedido" onClose={() => setModalEdicao(false)}>
         <div style={{ background: T.infoFundo, borderRadius: 8, padding: 10, marginBottom: 12, fontSize: 11, color: T.infoTexto, lineHeight: 1.5 }}>
           💡 Pode ajustar materiais, quantidades e observações antes de aprovar ou negar.
         </div>
@@ -768,17 +810,17 @@ export function TelaPedidoDetalhe({ pedido, obras, empresa, onBack, onAprovar, o
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
               <div style={{ fontSize: 11, color: T.texto2, fontWeight: 700 }}>ITEM {i + 1}</div>
               {itensEdit.length > 1 && (
-                <button onClick={() => removerItem(i)} style={{ background: T.erroFundo, color: RED, border: "none", borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>✕</button>
+                <button onClick={() => removerItem(i)} style={{ background: T.erroFundo, color: T.erroTexto, border: `1px solid ${T.erroBorda}`, borderRadius: 6, padding: "2px 8px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>✕</button>
               )}
             </div>
 
-            <label style={labelS}>📦 Material</label>
+            <label style={labelS}>Material</label>
             <input value={it.material} onChange={e => setItem(i, "material", e.target.value)} placeholder="Ex: Cimento CP-II" style={inputS} />
 
-            <label style={labelS}>📏 Quantidade (ex: 10 sacos, 2,5 m³)</label>
+            <label style={labelS}>Quantidade (ex: 10 sacos, 2,5 m³)</label>
             <input value={it.qtd} onChange={e => setItem(i, "qtd", e.target.value)} placeholder="Ex: 10 sacos" style={inputS} />
 
-            <label style={labelS}>📝 Observação (opcional)</label>
+            <label style={labelS}>Observação (opcional)</label>
             <input value={it.obs || ""} onChange={e => setItem(i, "obs", e.target.value)} placeholder="Marca, especificação, etc." style={inputS} />
           </div>
         ))}
@@ -788,12 +830,12 @@ export function TelaPedidoDetalhe({ pedido, obras, empresa, onBack, onAprovar, o
           ➕ Adicionar Item
         </button>
 
-        <label style={labelS}>📝 Observação Geral do Pedido</label>
+        <label style={labelS}>Observação Geral do Pedido</label>
         <textarea value={obsGeralEdit} onChange={e => setObsGeralEdit(e.target.value)} placeholder="Observações pro fornecedor" rows="2" style={{ ...inputS, resize: "vertical", minHeight: 50 }} />
 
         <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
           <button onClick={() => setModalEdicao(false)} style={{ flex: 1, padding: 11, borderRadius: 8, border: "none", background: T.superficie2, color: T.titulo, fontWeight: 700, cursor: "pointer", fontSize: 12 }}>Cancelar</button>
-          <button onClick={salvarEdicao} style={{ flex: 2, padding: 11, borderRadius: 8, border: "none", background: GREEN, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 12 }}>💾 Salvar Alterações</button>
+          <button onClick={salvarEdicao} style={{ flex: 2, padding: 11, borderRadius: 8, border: "none", background: ACAO, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 12, fontFamily: "inherit" }}>Salvar alterações</button>
         </div>
       </Modal>
     </div>
@@ -806,6 +848,7 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
   const [pedidoEdit, setPedidoEdit] = useState(null);
   const [formaPag, setFormaPag] = useState("");
   const [prazo, setPrazo] = useState("");
+  const [valorPedido, setValorPedido] = useState("");
 
   // ════ NOVO PEDIDO PELO GESTOR ════
   const [modalNovo, setModalNovo] = useState(false);
@@ -860,9 +903,11 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
 
   const aprovar = () => {
     if (!pedidoEdit) return;
+    const v = valorDigitado(valorPedido);
+    if (v === null) { alert("⚠️ Valor não reconhecido. Digite só o número, por exemplo 1.250,50."); return; }
     const obraDoPedido = obras.find(o => mesmoId(o.id, pedidoEdit.obraId));
     const pedidoCompleto = { ...pedidoEdit, formaPagamento: formaPag, prazoEntrega: prazo, status: "Aprovado" };
-    onAprovar(pedidoEdit.id, { formaPagamento: formaPag, prazoEntrega: prazo });
+    onAprovar(pedidoEdit.id, { formaPagamento: formaPag, prazoEntrega: prazo, ...(v ? { valor: v } : {}) });
     setTimeout(() => {
       try { gerarSolicitacaoPedidoPDF(pedidoCompleto, obraDoPedido, empresa); }
       catch (e) { alert("✅ Aprovado! Erro ao gerar PDF: " + e.message); }
@@ -894,21 +939,21 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
         {/* KPIs */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6, marginBottom: 12 }}>
           <div onClick={() => setFiltro("Aguardando")} style={{ background: filtro === "Aguardando" ? ORANGE : T.superficie, color: filtro === "Aguardando" ? "#fff" : T.titulo, borderRadius: 10, padding: 10, textAlign: "center", cursor: "pointer", border: `1.5px solid ${ORANGE}` }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{totalPendentes}</div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>{totalPendentes}</div>
             <div style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase" }}>⏳ Aguardando</div>
           </div>
           <div onClick={() => setFiltro("Aprovado")} style={{ background: filtro === "Aprovado" ? GREEN : T.superficie, color: filtro === "Aprovado" ? "#fff" : T.titulo, borderRadius: 10, padding: 10, textAlign: "center", cursor: "pointer", border: `1.5px solid ${GREEN}` }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{totalAprovados}</div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>{totalAprovados}</div>
             <div style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase" }}>✓ Aprovados</div>
           </div>
           <div onClick={() => setFiltro("Negado")} style={{ background: filtro === "Negado" ? RED : T.superficie, color: filtro === "Negado" ? "#fff" : T.titulo, borderRadius: 10, padding: 10, textAlign: "center", cursor: "pointer", border: `1.5px solid ${RED}` }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{totalNegados}</div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>{totalNegados}</div>
             <div style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase" }}>✕ Negados</div>
           </div>
         </div>
 
         <button onClick={() => setFiltro("todos")} style={{
-          width: "100%", padding: 8, background: filtro === "todos" ? NAVY : T.superficie, color: filtro === "todos" ? "#fff" : T.titulo,
+          width: "100%", padding: 8, background: filtro === "todos" ? T.acentoFundo : T.superficie, color: filtro === "todos" ? T.acento : T.titulo,
           // Borda navy sumia sobre a superfície escura; contorno é navy no claro e ciano no escuro
           border: `1.5px solid ${T.contorno}`, borderRadius: 8, fontWeight: 700, cursor: "pointer", fontSize: 11, marginBottom: 8
         }}>📋 Ver todos ({total})</button>
@@ -917,12 +962,12 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
         {onCriar && (
           <button onClick={abrirNovoPedido} style={{
             width: "100%", padding: 12, marginBottom: 12,
-            background: `linear-gradient(135deg, ${GOLD}, #d99517)`,
-            color: "#fff", border: "none", borderRadius: 10,
-            fontWeight: 800, fontSize: 13, cursor: "pointer",
-            boxShadow: `0 4px 12px ${GOLD}40`,
+            background: ACAO,
+            color: "#fff", border: "1px solid transparent", borderRadius: 10,
+            fontWeight: 700, fontSize: 13.5, letterSpacing: "0.01em", cursor: "pointer",
+            fontFamily: "inherit",
           }}>
-            ➕ NOVO PEDIDO DE COMPRA
+            Novo pedido de compra
           </button>
         )}
 
@@ -940,7 +985,7 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
           const cor = p.status === "Aprovado" ? GREEN : p.status === "Negado" ? RED : ORANGE;
           const numeroPedido = String(p.id).slice(-6);
           return (
-            <div key={p.id} onClick={() => onVerDetalhe && onVerDetalhe(p)} style={{ background: T.superficie, borderRadius: 12, padding: 12, boxShadow: T.sombra, borderLeft: `4px solid ${cor}`, cursor: "pointer" }}>
+            <div key={p.id} onClick={() => onVerDetalhe && onVerDetalhe(p)} style={{ background: T.superficie, borderRadius: 12, padding: 12, boxShadow: T.sombra, border: `1px solid ${T.borda}`, borderLeft: `3px solid ${cor}`, cursor: "pointer" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 9, color: T.texto2, fontWeight: 600 }}>Nº {numeroPedido} • {p.data}</div>
@@ -959,30 +1004,30 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
                     {i + 1}) <b>{it.material}</b> — <span style={{ color: GREEN, fontWeight: 700 }}>{it.qtd}</span>
                   </div>
                 ))}
-                {itens.length > 3 && <div style={{ fontSize: 10, color: BLUE, fontWeight: 600 }}>+ {itens.length - 3} item(ns) — toque pra ver todos</div>}
+                {itens.length > 3 && <div style={{ fontSize: 10, color: T.acento, fontWeight: 600 }}>+ {itens.length - 3} item(ns) — toque pra ver todos</div>}
               </div>
 
               {p.obsGeral && <div style={{ fontSize: 10, color: T.texto2, fontStyle: "italic", marginBottom: 6 }}>📝 {p.obsGeral}</div>}
 
-              {p.status === "Aprovado" && (p.formaPagamento || p.prazoEntrega) && (
+              {p.status === "Aprovado" && (p.formaPagamento || p.prazoEntrega || valorDoPedido(p) !== null) && (
                 <div style={{ background: T.sucessoFundo, borderRadius: 6, padding: "4px 8px", marginBottom: 6, fontSize: 10, color: T.sucessoTexto }}>
-                  💰 {p.formaPagamento || "—"} • 📅 {p.prazoEntrega || "—"}
+                  💰 {p.formaPagamento || "—"} • 📅 {p.prazoEntrega || "—"}{valorDoPedido(p) !== null && <> • <b>{emReais(valorDoPedido(p))}</b></>}
                 </div>
               )}
 
               <div style={{ display: "flex", gap: 6 }} onClick={e => e.stopPropagation()}>
                 {p.status === "Aguardando" ? (
                   <>
-                    <button onClick={() => onNegar(p.id)} style={{ flex: 1, padding: 7, borderRadius: 8, border: "none", background: RED, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 11 }}>✕ Negar</button>
-                    <button onClick={() => { setPedidoEdit(p); setFormaPag(""); setPrazo(""); }} style={{ flex: 2, padding: 7, borderRadius: 8, border: "none", background: GREEN, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 11 }}>✓ Aprovar e Gerar Pedido</button>
+                    <button onClick={() => onNegar(p.id)} style={{ flex: 1, padding: 7, borderRadius: 8, border: `1px solid ${T.erroTexto}`, background: "transparent", color: T.erroTexto, fontWeight: 600, cursor: "pointer", fontSize: 11, fontFamily: "inherit" }}>Negar</button>
+                    <button onClick={() => { setPedidoEdit(p); setFormaPag(""); setPrazo(""); setValorPedido(""); }} style={{ flex: 2, padding: 7, borderRadius: 8, border: "1px solid transparent", background: ACAO, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 11, fontFamily: "inherit" }}>Aprovar e gerar pedido</button>
                   </>
                 ) : p.status === "Aprovado" ? (
                   <>
                     <button onClick={() => baixar(p)} style={{ flex: 2, padding: 7, borderRadius: 8, border: "none", background: NAVY, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 11 }}>📥 Baixar Pedido (A6)</button>
-                    <button onClick={() => { confirmar(`Excluir pedido Nº ${numeroPedido}?`, () => { onRemover(p.id); }); }} style={{ padding: 7, borderRadius: 8, border: `1px solid ${RED}33`, background: T.superficie, color: RED, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>🗑️</button>
+                    <button title="Remover" className="km-botao-remover" onClick={() => { confirmar(`Excluir pedido Nº ${numeroPedido}?`, () => { onRemover(p.id); }); }} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
                   </>
                 ) : (
-                  <button onClick={() => { confirmar(`Excluir pedido Nº ${numeroPedido}?`, () => { onRemover(p.id); }); }} style={{ flex: 1, padding: 7, borderRadius: 8, border: `1px solid ${RED}33`, background: T.superficie, color: RED, fontWeight: 700, cursor: "pointer", fontSize: 11 }}>🗑️ Excluir</button>
+                  <button onClick={() => { confirmar(`Excluir pedido Nº ${numeroPedido}?`, () => { onRemover(p.id); }); }} style={{ flex: 1, padding: 7, borderRadius: 8, border: `1px solid ${T.erroBorda}`, background: T.superficie, color: T.erroTexto, fontWeight: 700, cursor: "pointer", fontSize: 11 }}><IconeLixeira tam={14} /> Excluir</button>
                 )}
               </div>
             </div>
@@ -994,7 +1039,7 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
       <KMFooter />
 
       {/* MODAL APROVAÇÃO */}
-      <Modal show={!!pedidoEdit} title="✓ Aprovar Pedido" onClose={() => setPedidoEdit(null)}>
+      <Modal show={!!pedidoEdit} title="Aprovar Pedido" onClose={() => setPedidoEdit(null)}>
         {pedidoEdit && (() => {
           const itens = pedidoEdit.itens || [{ material: pedidoEdit.material, qtd: pedidoEdit.qtd }];
           const obraDoPedido = obras.find(o => mesmoId(o.id, pedidoEdit.obraId));
@@ -1012,7 +1057,7 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
                 💡 Após aprovar, o PDF do pedido (A6) é gerado automaticamente.
               </div>
 
-              <label style={labelS}>💰 Forma de pagamento</label>
+              <label style={labelS}>Forma de pagamento</label>
               <select value={formaPag} onChange={e => setFormaPag(e.target.value)} style={selS}>
                 <option value="">— Selecione —</option>
                 <option>À vista</option>
@@ -1026,8 +1071,10 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
                 <option>A combinar</option>
               </select>
 
-              <label style={labelS}>📅 Prazo de entrega</label>
+              <label style={labelS}>Prazo de entrega</label>
               <input value={prazo} onChange={e => setPrazo(e.target.value)} placeholder="Ex: até 05/05/2026" style={inputS} />
+
+              <CampoValorPedido valor={valorPedido} onChange={setValorPedido} />
 
               {!obraDoPedido?.endereco && (
                 <div style={{ background: T.erroFundo, borderRadius: 6, padding: 8, marginBottom: 10, fontSize: 10, color: RED }}>
@@ -1037,7 +1084,7 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
 
               <div style={{ display: "flex", gap: 6 }}>
                 <button onClick={() => setPedidoEdit(null)} style={{ flex: 1, padding: 11, borderRadius: 8, border: "none", background: T.superficie2, color: T.titulo, fontWeight: 700, cursor: "pointer", fontSize: 12 }}>Cancelar</button>
-                <button onClick={aprovar} style={{ flex: 2, padding: 11, borderRadius: 8, border: "none", background: GREEN, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 12 }}>✓ Aprovar e Gerar PDF</button>
+                <button onClick={aprovar} style={{ flex: 2, padding: 11, borderRadius: 8, border: "none", background: ACAO, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 12, fontFamily: "inherit" }}>Aprovar e gerar PDF</button>
               </div>
             </>
           );
@@ -1045,12 +1092,12 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
       </Modal>
 
       {/* MODAL: NOVO PEDIDO PELO GESTOR */}
-      <Modal show={modalNovo} title="➕ Novo Pedido de Compra" onClose={() => setModalNovo(false)}>
+      <Modal show={modalNovo} title="Novo Pedido de Compra" onClose={() => setModalNovo(false)}>
         <div style={{ background: T.avisoFundo, borderRadius: 8, padding: "8px 10px", marginBottom: 12, fontSize: 11, color: T.avisoTexto, lineHeight: 1.4 }}>
           💡 Pedido criado pelo gestor já entra como <b>Aguardando aprovação</b>. Você pode aprovar em seguida na lista.
         </div>
 
-        <label style={labelS}>🏗️ Obra</label>
+        <label style={labelS}>Obra</label>
         <select value={novoObraId} onChange={e => setNovoObraId(normId(e.target.value) ?? "")} style={selS}>
           <option value="">Selecione a obra...</option>
           {obras.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
@@ -1058,7 +1105,7 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
 
         {fornecedores.length > 0 && (
           <>
-            <label style={labelS}>🏪 Fornecedor (opcional)</label>
+            <label style={labelS}>Fornecedor (opcional)</label>
             <select value={novoFornecedorId} onChange={e => setNovoFornecedorId(normId(e.target.value) ?? "")} style={selS}>
               <option value="">Não definir fornecedor agora</option>
               {fornecedores.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
@@ -1066,7 +1113,7 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
           </>
         )}
 
-        <label style={labelS}>🚨 Prioridade</label>
+        <label style={labelS}>Prioridade</label>
         <select value={novoPrioridade} onChange={e => setNovoPrioridade(e.target.value)} style={selS}>
           <option>Baixa</option>
           <option>Normal</option>
@@ -1074,13 +1121,13 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
           <option>Urgente</option>
         </select>
 
-        <label style={labelS}>📦 Itens do Pedido</label>
+        <label style={labelS}>Itens do Pedido</label>
         {novoItens.map((item, i) => (
           <div key={i} style={{ background: T.superficie2, borderRadius: 8, padding: 8, marginBottom: 6, border: `1px solid ${T.borda}` }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
               <span style={{ fontSize: 11, fontWeight: 700, color: T.titulo }}>Item {i + 1}</span>
               {novoItens.length > 1 && (
-                <button onClick={() => removerItemNovo(i)} style={{ background: "none", border: "none", color: RED, cursor: "pointer", fontSize: 14 }}>🗑️</button>
+                <button title="Remover" className="km-botao-remover" onClick={() => removerItemNovo(i)} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
               )}
             </div>
             <input
@@ -1114,11 +1161,11 @@ export function TelaPedidos({ obras, pedidos, empresa, onBack, onVerDetalhe, onA
             </div>
           </div>
         ))}
-        <button onClick={addItemNovo} style={{ width: "100%", padding: 8, marginBottom: 10, background: T.infoFundo, color: BLUE, border: `1px dashed ${BLUE}`, borderRadius: 8, fontWeight: 700, fontSize: 11, cursor: "pointer" }}>
+        <button onClick={addItemNovo} style={{ width: "100%", padding: 8, marginBottom: 10, background: T.infoFundo, color: T.infoTexto, border: `1px dashed ${T.infoBorda}`, borderRadius: 8, fontWeight: 700, fontSize: 11, cursor: "pointer" }}>
           ➕ Adicionar mais um item
         </button>
 
-        <label style={labelS}>📝 Observações</label>
+        <label style={labelS}>Observações</label>
         <textarea
           value={novoObs}
           onChange={e => setNovoObs(e.target.value)}
@@ -1210,20 +1257,20 @@ export function gerarSolicitacaoPedidoPDF(pedido, obra, empresa) {
         .km-footer .km-footer-esq { flex: 1 1 100%; white-space: normal; overflow: visible; text-overflow: clip; font-variant-numeric: tabular-nums; }
         .km-footer .km-footer-pag { flex: 0 0 auto; }
         .km-footer .km-footer-dir { flex: 1 1 auto; min-width: 0; text-align: right; }
-        .aviso { text-align: center; font-size: 6.5pt; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: #b7791f; background: #fff7df; border: 1px dashed #ffb830; border-radius: 3px; padding: 1px 4px; margin: 0 0 4px; }
+        .aviso { text-align: center; font-size: 6.5pt; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; color: #9a5b00; background: #eaf7ef; border: 1px dashed #009246; border-radius: 3px; padding: 1px 4px; margin: 0 0 4px; }
         .sec { font-size: 8pt; margin: 5px 0 2px; padding-bottom: 2px; }
         .rotulo { font-size: 6pt; }
         .grade-dados { margin: 0 0 4px; }
         .grade-dados > div { padding: 2px 5px; }
         .grade-dados b { font-size: 7.5pt; }
         .bloco { padding: 3px 6px; margin: 0 0 4px; font-size: 7.5pt; }
-        .bloco .titulo-obra { font-size: 8pt; font-weight: 700; color: #052f3d; }
-        .bloco .mapa { font-size: 6.5pt; color: #0b7285; overflow-wrap: anywhere; }
+        .bloco .titulo-obra { font-size: 8pt; font-weight: 700; color: #1b1b1b; }
+        .bloco .mapa { font-size: 6.5pt; color: #007a3a; overflow-wrap: anywhere; }
         .quadro { font-size: 7.5pt; margin: 0 0 4px; }
         .quadro thead th { font-size: 6.5pt; padding: 2px 4px; }
         .quadro td { padding: 2px 4px; }
-        .marca { color: #5c6b73; font-weight: 400; }
-        .obs-item { font-size: 6.5pt; color: #5c6b73; font-style: italic; }
+        .marca { color: #555b61; font-weight: 400; }
+        .obs-item { font-size: 6.5pt; color: #555b61; font-style: italic; }
         .km-assinaturas { margin-top: 6px; gap: 12px; }
         .km-assinaturas .ass { margin: 18px auto 0; max-width: 64mm; }
         .km-assinaturas .ass b { font-size: 7.5pt; }
@@ -1293,13 +1340,7 @@ export function TelaRecebimento({ obras, pedidos, usuario, recebimentos, onBack,
   const aprovados = pedidos.filter(p => p.status === "Aprovado" && (ehGestor || (usuario?.obraId && mesmoId(p.obraId, usuario.obraId))));
   const meusReceb = recebimentos.filter(r => ehGestor || (usuario?.obraId && mesmoId(r.obraId, usuario.obraId)));
 
-  const handleFoto = (e) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    reduzirImagem(f)
-      .then(dataUrl => { setFoto(dataUrl); setStep("confirmar"); })
-      .catch(() => alert("Não foi possível ler a foto. Tente outra."));
-  };
+  const { prepararFoto, outroFormulario } = useFotoDoFormulario((_, dataUrl) => { setFoto(dataUrl); setStep("confirmar"); });
 
   const confirmar = () => {
     onAdd({
@@ -1318,7 +1359,7 @@ export function TelaRecebimento({ obras, pedidos, usuario, recebimentos, onBack,
         <div style={{ fontSize: 13, color: T.texto2, marginBottom: 10 }}>Selecione o pedido aprovado que está sendo recebido:</div>
         {aprovados.length === 0 && <div style={{ background: T.superficie, borderRadius: 12, padding: 20, textAlign: "center", color: T.texto3 }}>Nenhum pedido aprovado para receber.</div>}
         {aprovados.map(p => (
-          <div key={p.id} onClick={() => { setPedidoSel(p); setStep("foto"); }} style={{ background: T.superficie, borderRadius: 12, padding: "12px 14px", marginBottom: 8, boxShadow: T.sombra, cursor: "pointer", borderLeft: `4px solid ${GREEN}` }}>
+          <div key={p.id} onClick={() => { outroFormulario(); setPedidoSel(p); setStep("foto"); }} style={{ background: T.superficie, borderRadius: 12, padding: "12px 14px", marginBottom: 8, boxShadow: T.sombra, cursor: "pointer", borderLeft: `4px solid ${GREEN}` }}>
             <div style={{ fontWeight: 700, color: T.titulo, fontSize: 14 }}>{p.material} — {fmtQtd(p.qtd)}</div>
             <div style={{ fontSize: 11, color: T.texto2 }}>{p.obra} • {p.data} • {p.enc}</div>
           </div>
@@ -1340,9 +1381,8 @@ export function TelaRecebimento({ obras, pedidos, usuario, recebimentos, onBack,
         <div style={{ background: T.avisoFundo, borderRadius: 10, padding: "10px 14px", fontSize: 12, color: T.avisoTexto, marginBottom: 12 }}>
           ⚠️ <b>Validação Visual Obrigatória</b><br/>Tire foto do material recebido como comprovação.
         </div>
-        <label style={{ ...bigBtn(BLUE), display: "block", textAlign: "center" }}>
-          📷 Tirar Foto
-          <input type="file" accept="image/*" capture="environment" onChange={handleFoto} style={{ display: "none" }} />
+        <label style={{ ...bigBtn(BLUE), display: "block", textAlign: "center" }}>Tirar Foto
+          <input type="file" accept="image/*" capture="environment" onChange={e => prepararFoto("foto", e.target.files?.[0])} style={{ display: "none" }} />
         </label>
       </div>
       <KMFooter />
@@ -1373,7 +1413,7 @@ export function TelaRecebimento({ obras, pedidos, usuario, recebimentos, onBack,
           <textarea value={obs} onChange={e => setObs(e.target.value)} rows={3} placeholder={conformidade === "Conforme" ? "Ex: material em ordem" : "Descreva a divergência ou problema..."} style={{ ...inputS, resize: "none", marginBottom: 0 }} />
         </div>
 
-        <Btn label="✓ CONFIRMAR RECEBIMENTO" color={conformidade === "Conforme" ? GREEN : ORANGE} onClick={confirmar} />
+        <Btn label="CONFIRMAR RECEBIMENTO" color={conformidade === "Conforme" ? GREEN : ORANGE} onClick={confirmar} />
       </div>
       <KMFooter />
     </div>
@@ -1384,7 +1424,7 @@ export function TelaRecebimento({ obras, pedidos, usuario, recebimentos, onBack,
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
       <KMHeader title="Recebimento" sub="Validação de entregas" onBack={onBack} />
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
-        <Btn label="➕ Novo Recebimento" color={GREEN} onClick={() => setStep("novo")} style={{ marginBottom: 14 }} />
+        <Btn label="Novo Recebimento" color={GREEN} onClick={() => setStep("novo")} style={{ marginBottom: 14 }} />
 
         <div style={{ fontWeight: 700, color: T.titulo, marginBottom: 8, fontSize: 13 }}>📜 Recebimentos recentes</div>
         {meusReceb.length === 0 && <div style={{ background: T.superficie, borderRadius: 12, padding: 20, textAlign: "center", color: T.texto3 }}>Nenhum recebimento ainda.</div>}

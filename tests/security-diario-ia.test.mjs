@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import handler,{tratarDiarioIA} from '../api/diario-ia.js';
 import {organizarRelatoDiario} from '../api/_lib/diarioIA.js';
-import {ErroAssistente,reservarAnalise} from '../api/_lib/assistenteObras.js';
+import {ErroAssistente,reservarAnalise,LIMITE_IA_EMPRESA_DIA,LIMITE_IA_GLOBAL_DIA} from '../api/_lib/assistenteObras.js';
 
 const RELATO='Foram feitos 12 metros de alvenaria. A concretagem está prevista para amanhã; ainda não foi executada.';
 const BODY={empresaId:'empresa-a',obraId:'42',relato:RELATO,consentimento:true};
@@ -80,7 +80,7 @@ test('diary shares assistant quotas and prevents duplicate provider calls',async
   const again=res();await tratarDiarioIA(f.admin,req(),again,f.opcoes);assert.equal(again.code,429);assert.equal(f.estado.envios.length,1);
   await assert.rejects(reservarAnalise(f.admin.db,'empresa-a','eu',f.opcoes.agora),e=>e.status===429);
   for(const quota of ['empresa_empresa-a_2026-10-06','global_2026-10-06']){
-    const g=fixture(),limit=res();g.registros.set(`_iaCotas/${quota}`,{quantidade:quota.startsWith('empresa')?20:40});
+    const g=fixture(),limit=res();g.registros.set(`_iaCotas/${quota}`,{quantidade:quota.startsWith('empresa')?LIMITE_IA_EMPRESA_DIA():LIMITE_IA_GLOBAL_DIA()});
     await tratarDiarioIA(g.admin,req(),limit,g.opcoes);assert.equal(limit.code,429);assert.deepEqual(g.estado.envios,[]);
   }
 });

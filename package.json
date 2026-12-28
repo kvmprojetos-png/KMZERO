@@ -1,6 +1,6 @@
 {
   "name": "kmzero",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -24,6 +24,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "capturas": "node scripts/capturar-vitrine.mjs",
+    "video": "node scripts/gravar-video.mjs",
+    "test:ui": "node scripts/testar-ui-demo.mjs",
     "test:security": "node --test tests/*.test.mjs",
     "test:security:rules": "npx firebase-tools@15 emulators:exec --project demo-kmzero-security --config firebase.security-tests.json --only firestore,storage \"node scripts/testar-seguranca-emuladores.mjs\"",
     "firebase:login": "npx -y firebase-tools@15 login",

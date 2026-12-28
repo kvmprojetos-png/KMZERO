@@ -2,13 +2,13 @@ import { carimbarFoto } from "./suprimentos.jsx";
 import { CATEGORIAS_ANEXO_GESTOR, CATEGORIAS_ANEXO_ENCARREGADO } from "./sistema.jsx";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend } from "recharts";
-import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T } from "../theme.js";
+import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T, ACAO, N, DISPLAY_FONT } from "../theme.js";
 import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm } from "../utils.js";
 import { cloudRefs, enviarFotoNuvem, observarFotosNuvem, semUndefined, enviarDocNuvem, removerDocNuvem, observarColecaoNuvem, store } from "../lib/store.js";
 import { FILE_DB_VERSION, FILE_STORE_NAME, openFileDB, fileStore, lerArquivoComoBase64, formatarTamanhoBytes, iconePorTipoArquivo } from "../lib/fileStore.js";
 import { carregarScript, carregarPDFLibs, KM_PDF_PAGE_CSS, KM_PDF_CSS, gerarHeaderHTML, gerarFooterHTML, gerarAssinaturasHTML, fmtQtd, abrirOuBaixarHTML } from "../lib/pdf.js";
 import { DEFAULT_FORNECEDORES, DEFAULT_OBRAS, DEFAULT_TRABALHADORES, gerarDadosMes30Dias, DEFAULT_EQUIPS, CARGOS, detectarUnidade, CATALOGO_KM_FULL, CAT_KM_BUSCA, CAT_KM_CATEGORIAS, CAT_KM_SUBCATEGORIAS, MATERIAIS_BANCO_DETALHADO, MATERIAIS_BANCO, MATERIAIS, CATALOGO_FROTA, CATALOGO_FROTA_NOMES, CATALOGO_EQUIPAMENTOS, CATALOGO_EQUIPAMENTOS_NOMES, MATERIAL_INFO, EQUIP_COLOR, STATUS_COLOR, EMPRESA_TEMPLATE, DEFAULT_FUNC_ESCRITORIO, DEFAULT_ATIVOS, VALOR_HORA_CARGO } from "../data/catalogos.js";
-import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade, useEscritorio } from "../components/ui.jsx";
+import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade, useEscritorio, IconeLixeira } from "../components/ui.jsx";
 import { normId, mesmoId } from "../lib/ids.js";
 
 export function TelaFotos({ obra, usuario, onBack, onSalvar, totalFotosObra = 0 }) {
@@ -37,7 +37,7 @@ export function TelaFotos({ obra, usuario, onBack, onSalvar, totalFotosObra = 0 
       const dataAtual = new Date().toLocaleDateString("pt-BR");
       const horaAtual = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
       const autorNome = usuario?.nome || "Encarregado";
-      let confirmadas = 0;
+      const envios = [];
 
       // Carimba cada foto antes de salvar
       for (let i = 0; i < fotos.length; i++) {
@@ -50,7 +50,7 @@ export function TelaFotos({ obra, usuario, onBack, onSalvar, totalFotosObra = 0 
           hora: horaAtual,
         });
 
-        const resultado = await onSalvar({
+        envios.push(onSalvar({
           id: agora + i,
           numero: numeroSequencial,
           obraId: normId(obra.id),
@@ -60,10 +60,12 @@ export function TelaFotos({ obra, usuario, onBack, onSalvar, totalFotosObra = 0 
           autor: autorNome,
           data: dataAtual,
           hora: horaAtual,
-        });
-        if (resultado?.fotoPath) confirmadas++;
+        }));
       }
-      setConfirmadasNuvem(confirmadas);
+      // As fotos já estão no aparelho. Espera a nuvem só um pouco, para dizer se confirmou: no sinal ruim da obra a tela não fica presa
+      const prazo = new Promise(resolve => setTimeout(resolve, 8000, []));
+      const respostas = await Promise.race([Promise.all(envios), prazo]);
+      setConfirmadasNuvem(respostas.filter(r => r?.fotoPath).length);
       setOk(true);
     } catch (e) {
       alert("⚠️ Erro ao processar fotos: " + e.message);
@@ -80,17 +82,15 @@ export function TelaFotos({ obra, usuario, onBack, onSalvar, totalFotosObra = 0 
             <div style={{ fontSize: 64 }}>✅</div>
             <div style={{ fontSize: 20, fontWeight: 700, color: GREEN, marginTop: 12 }}>{fotos.length} foto(s) registrada(s)!</div>
             <div role="status" style={{ fontSize: 12, color: T.texto2, marginTop: 4 }}>{confirmadasNuvem === fotos.length ? "Envio à nuvem confirmado. As fotos estão disponíveis para a equipe autorizada da obra." : "Gravadas na galeria deste aparelho. Aguardando confirmação da sincronização com a nuvem."}</div>
-            <Btn label="📷 Mais Fotos" color={BLUE} onClick={() => { setOk(false); setFotos([]); setLegenda(""); }} style={{ marginTop: 24 }} />
+            <Btn label="Mais Fotos" color={BLUE} onClick={() => { setOk(false); setFotos([]); setLegenda(""); }} style={{ marginTop: 24 }} />
             <Btn label="Voltar" color="#eee" text={NAVY} onClick={onBack} style={{ marginTop: 8 }} />
           </div>
         ) : (
           <>
-            <label style={{ ...bigBtn(BLUE), display: "block", textAlign: "center", marginBottom: 8 }}>
-              📷  Tirar Foto
+            <label style={{ ...bigBtn(BLUE), display: "block", textAlign: "center", marginBottom: 8 }}>Tirar Foto
               <input type="file" accept="image/*" capture="environment" multiple onChange={handleArquivo} style={{ display: "none" }} />
             </label>
-            <label style={{ ...bigBtn("#475569"), display: "block", textAlign: "center", marginBottom: 8 }}>
-              🖼️  Escolher da Galeria
+            <label style={{ ...bigBtn("#555b61"), display: "block", textAlign: "center", marginBottom: 8 }}>Escolher da Galeria
               <input type="file" accept="image/*" multiple onChange={handleArquivo} style={{ display: "none" }} />
             </label>
             <div style={{ fontSize: 12, color: T.texto3, textAlign: "center", margin: "8px 0" }}>{fotos.length}/5 fotos</div>
@@ -104,7 +104,7 @@ export function TelaFotos({ obra, usuario, onBack, onSalvar, totalFotosObra = 0 
             </div>
             {fotos.length > 0 && (
               <>
-                <label style={labelS}>📝 Legenda (opcional, vale pra todas)</label>
+                <label style={labelS}>Legenda (opcional, vale pra todas)</label>
                 <input value={legenda} onChange={e => setLegenda(e.target.value)} placeholder="Ex: Concretagem da viga V1, sondagem do solo..." style={inputS} />
               </>
             )}
@@ -153,6 +153,8 @@ export function TelaGaleria({ obras, fotos = [], usuario, onBack, onRemover }) {
   // Versão atual da foto aberta: se ainda estava carregando, os bytes aparecem quando chegarem.
   const fotoExpandida = fotoExpandidaSel && (fotos.find(f => mesmoId(f.id, fotoExpandidaSel.id)) || fotoExpandidaSel);
   const fotoExpandidaNaNuvem = !!(fotoExpandida?.fotoPath || fotoExpandida?.fotoUrl || /^https?:/i.test(fotoExpandida?.foto || ""));
+  // Escritório apaga qualquer foto; quem enviou apaga a sua. O servidor confere de novo.
+  const podeApagarExpandida = !!fotoExpandida && (isGestor || (!!usuario?.firebaseUid && fotoExpandida.autorUid === usuario.firebaseUid));
   const escritorio = !!useEscritorio(); // celular: 3 miniaturas por linha (como sempre); escritório: quantas couberem de 160 px
 
   const fotosFiltradas = fotos
@@ -189,22 +191,22 @@ export function TelaGaleria({ obras, fotos = [], usuario, onBack, onRemover }) {
         {fotos.some(f => f.fotoIndisponivel) && <div role="status" style={{ background: T.infoFundo, color: T.infoTexto, borderRadius: 10, padding: 12, marginBottom: 12, fontSize: 13 }}>Fotos da nuvem temporariamente indisponíveis. As fotos pendentes continuam neste aparelho.</div>}
 
         {/* KPI */}
-        <div style={{ background: `linear-gradient(135deg,${BLUE},#0d4f8c)`, color: "#fff", borderRadius: 14, padding: 14, marginBottom: 12 }}>
-          <div style={{ fontSize: 11, opacity: 0.85, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>📷 Total de fotos</div>
-          <div style={{ fontSize: 28, fontWeight: 900, marginTop: 4 }}>{fotosFiltradas.length}</div>
-          <div style={{ fontSize: 10, opacity: 0.85, marginTop: 2 }}>
+        <section style={{ background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 14, padding: "16px 20px", marginBottom: 12, boxShadow: T.sombra }}>
+          <div style={{ fontSize: 10.5, letterSpacing: "0.1em", textTransform: "uppercase", color: T.texto3, fontWeight: 700 }}>Total de fotos</div>
+          <div style={{ fontFamily: DISPLAY_FONT, fontSize: 30, fontWeight: 800, letterSpacing: "-0.025em", color: T.titulo, lineHeight: 1.05, marginTop: 5, fontVariantNumeric: "tabular-nums" }}>{fotosFiltradas.length}</div>
+          <div style={{ fontSize: 12, color: T.texto2, marginTop: 4, fontWeight: 600 }}>
             {datasOrdenadas.length} {datasOrdenadas.length === 1 ? "dia com registro" : "dias com registro"}
           </div>
-        </div>
+        </section>
 
         {/* Filtros */}
         <div style={{ background: T.superficie, borderRadius: 12, padding: 12, marginBottom: 12, boxShadow: T.sombra }}>
-          <label style={labelS}>🏗️ Obra</label>
+          <label style={labelS}>Obra</label>
           <select value={filtroObra} onChange={e => setFiltroObra(normId(e.target.value) ?? "todas")} style={selS}>
             <option value="todas">Todas as obras</option>
             {obras.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
           </select>
-          <label style={labelS}>📅 Data específica (opcional)</label>
+          <label style={labelS}>Data específica (opcional)</label>
           <input value={filtroData} onChange={e => setFiltroData(e.target.value)} placeholder="DD/MM/AAAA" style={{ ...inputS, marginBottom: 0 }} />
         </div>
 
@@ -250,7 +252,7 @@ export function TelaGaleria({ obras, fotos = [], usuario, onBack, onRemover }) {
             <div style={{ display: "flex", alignItems: "center", marginBottom: 10 }}>
               <div style={{ flex: 1, color: "#fff" }}>
                 <div style={{ fontSize: 13, fontWeight: 700 }}>
-                  {fotoExpandida.numero && <span style={{ background: GOLD, color: NAVY /* badge dourado: texto navy nos dois temas (T.titulo clareia no escuro e sumiria) */, padding: "2px 8px", borderRadius: 4, fontSize: 11, marginRight: 8, fontWeight: 900 }}>#{String(fotoExpandida.numero).padStart(3, "0")}</span>}
+                  {fotoExpandida.numero && <span style={{ background: GOLD, color: NAVY /* badge dourado: texto navy nos dois temas (T.titulo clareia no escuro e sumiria) */, padding: "2px 8px", borderRadius: 4, fontSize: 11, marginRight: 8, fontWeight: 800 }}>#{String(fotoExpandida.numero).padStart(3, "0")}</span>}
                   {fotoExpandida.obraNome}
                 </div>
                 <div style={{ fontSize: 11, opacity: 0.7 }}>📅 {fotoExpandida.data} • 🕐 {fotoExpandida.hora} • 👷 {fotoExpandida.autor}</div>
@@ -269,9 +271,8 @@ export function TelaGaleria({ obras, fotos = [], usuario, onBack, onRemover }) {
             )}
             <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
               <button disabled={!fotoExpandida.foto} onClick={() => fotoExpandida.foto && baixarFoto(fotoExpandida)} style={{ flex: 1, background: BLUE, color: "#fff", border: "none", borderRadius: 10, padding: 12, fontWeight: 700, cursor: fotoExpandida.foto ? "pointer" : "not-allowed", opacity: fotoExpandida.foto ? 1 : 0.5, fontSize: 13 }}>📥 Baixar</button>
-              {isGestor && <button disabled={fotoExpandidaNaNuvem} title={fotoExpandidaNaNuvem ? "A exclusão de fotos já enviadas ainda não está disponível." : "Excluir foto local"} onClick={() => { confirmar("Excluir esta foto local da galeria?", () => { onRemover(fotoExpandida.id); setFotoExpandida(null); }) }} style={{ background: RED, color: "#fff", border: "none", borderRadius: 10, padding: "12px 16px", fontWeight: 700, cursor: fotoExpandidaNaNuvem ? "not-allowed" : "pointer", opacity: fotoExpandidaNaNuvem ? 0.5 : 1, fontSize: 13 }}>🗑️</button>}
+              {podeApagarExpandida && <button className="km-botao-remover" title={fotoExpandidaNaNuvem ? "Excluir foto (sai da nuvem e de todos os aparelhos)" : "Excluir foto local"} onClick={() => { confirmar(fotoExpandidaNaNuvem ? "Excluir esta foto?\n\nEla sai da nuvem e da galeria de todos os aparelhos. Não dá para desfazer." : "Excluir esta foto local da galeria?", async () => { const ok = await onRemover(fotoExpandida); if (ok !== false) setFotoExpandida(null); }) }} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>}
             </div>
-            {isGestor && fotoExpandidaNaNuvem && <div style={{ color: "#ddd", fontSize: 12, marginTop: 8 }}>A exclusão de fotos já enviadas ainda não está disponível. A imagem permanece guardada na empresa.</div>}
           </div>
         </div>
       )}
@@ -326,7 +327,7 @@ export function TelaMensagens({ usuario, usuarios, mensagens, onBack, onEnviar, 
           </>
         ) : (
           <>
-            {isGestor && <Btn label="✏️ Nova Mensagem" color={NAVY} onClick={() => setComposicao(true)} style={{ marginBottom: 12 }} />}
+            {isGestor && <Btn label="Nova Mensagem" color={NAVY} onClick={() => setComposicao(true)} style={{ marginBottom: 12 }} />}
             {minhasMsgs.length === 0 && <div style={{ background: T.superficie, borderRadius: 12, padding: 20, textAlign: "center", color: T.texto3 }}>📭 Nenhuma mensagem.</div>}
             {minhasMsgs.map(m => {
               const enviada = mesmoId(m.de, usuario.id);
@@ -409,7 +410,7 @@ export function TelaLinks({ links, empresa = {}, onBack, onAdd, onRemover }) {
             <select value={ufSinapi} onChange={e => setUfSinapi(e.target.value)} aria-label="Estado da tabela SINAPI" style={{ ...selS, flex: "0 0 96px", marginBottom: 0 }}>
               {UFS_SINAPI.map(uf => <option key={uf} value={uf}>{uf === "BR" ? "Brasil" : uf}</option>)}
             </select>
-            <Btn label="🔎 Buscar no SINAPI" color={NAVY} onClick={buscarSinapi} style={{ flex: "1 1 200px", marginTop: 0 }} />
+            <Btn label="Buscar no SINAPI" color={NAVY} onClick={buscarSinapi} style={{ flex: "1 1 200px", marginTop: 0 }} />
           </div>
         </div>
         {Object.keys(grupos).length === 0 && (
@@ -428,15 +429,15 @@ export function TelaLinks({ links, empresa = {}, onBack, onAdd, onRemover }) {
                     <div style={{ fontWeight: 700, color: T.titulo, fontSize: 14 }}>{l.nome}</div>
                     <div style={{ fontSize: 10, color: T.texto2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.url}</div>
                   </div>
-                  <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); confirmar(`Remover "${l.nome}"?`, () => { onRemover(l.id); }); }} style={{ background: T.erroFundo, border: `2px solid ${RED}`, color: RED, cursor: "pointer", fontSize: 16, marginRight: 4, padding: "6px 10px", borderRadius: 8, fontWeight: 800, touchAction: "manipulation", WebkitTapHighlightColor: "rgba(214,59,59,0.3)" }}>🗑️</button>
-                  <span style={{ color: BLUE, fontSize: 16 }}>↗</span>
+                  <button title="Remover" className="km-botao-remover" onClick={(e) => { e.preventDefault(); e.stopPropagation(); confirmar(`Remover "${l.nome}"?`, () => { onRemover(l.id); }); }} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
+                  <span style={{ color: T.texto2, fontSize: 16 }}>↗</span>
                 </div>
               </a>
             ))}
           </div>
         ))}
 
-        <Btn label="➕ Adicionar Link" color={NAVY} onClick={() => setModal(true)} style={{ marginTop: 8 }} />
+        <Btn label="Adicionar Link" color={NAVY} onClick={() => setModal(true)} style={{ marginTop: 8 }} />
       </div>
       <KMFooter />
 
@@ -455,7 +456,7 @@ export function TelaLinks({ links, empresa = {}, onBack, onAdd, onRemover }) {
             <button key={i} onClick={() => set("icon", i)} style={{ width: 40, height: 40, fontSize: 20, border: form.icon === i ? `2px solid ${T.contorno}` : `1px solid ${T.borda}` /* contorno: navy no claro, ciano no escuro (NAVY sumiria) */, borderRadius: 8, background: form.icon === i ? T.infoFundo : T.superficie, cursor: "pointer" }}>{i}</button>
           ))}
         </div>
-        <Btn label="✓ ADICIONAR" color={GREEN} onClick={salvar} />
+        <Btn label="ADICIONAR" color={GREEN} onClick={salvar} />
       </Modal>
     </div>
   );
@@ -616,7 +617,7 @@ export function TelaAnexosObra({ obra, usuario, onBack }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-      <KMHeader title="📎 Anexos da Obra" sub={obra.nome} onBack={onBack} />
+      <KMHeader title="Anexos da Obra" sub={obra.nome} onBack={onBack} />
 
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
 
@@ -652,10 +653,10 @@ export function TelaAnexosObra({ obra, usuario, onBack }) {
             onClick={() => setFiltroCat("todas")}
             style={{
               padding: "8px 14px", borderRadius: 20,
-              background: filtroCat === "todas" ? NAVY : T.superficie,
-              color: filtroCat === "todas" ? "#fff" : T.titulo,
+              background: filtroCat === "todas" ? T.acentoFundo : T.superficie,
+              color: filtroCat === "todas" ? T.acento : T.titulo,
               fontWeight: 700, fontSize: 12, cursor: "pointer", whiteSpace: "nowrap",
-              border: filtroCat === "todas" ? "none" : `1px solid ${T.borda}`,
+              border: `1px solid ${filtroCat === "todas" ? T.acentoBorda : T.borda}`,
             }}
           >
             Todas ({arquivos.length})
@@ -694,7 +695,7 @@ export function TelaAnexosObra({ obra, usuario, onBack }) {
           </div>
         ) : (
           arquivosFiltrados.map(a => {
-            const cat = categorias.find(c => c.id === a.categoria) || { label: "Outros", icon: "📄", cor: "#6b7280" };
+            const cat = categorias.find(c => c.id === a.categoria) || { label: "Outros", icon: "📄", cor: "#6c7278" };
             const podeExcluir = isGestor || (a.uploadedBy === (usuario && usuario.nome));
             return (
               <div key={a.id} style={{ background: T.superficie, borderRadius: 12, padding: 12, marginBottom: 8, border: `1px solid ${T.borda}`, borderLeft: "4px solid " + cat.cor }}>
@@ -716,7 +717,7 @@ export function TelaAnexosObra({ obra, usuario, onBack }) {
                     <div style={{ display: "flex", gap: 6 }}>
                       <button
                         onClick={() => visualizarArquivo(a)}
-                        style={{ flex: 1, padding: "6px 8px", background: T.infoFundo, color: BLUE, border: "1px solid " + BLUE + "55", borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+                        style={{ flex: 1, padding: "6px 8px", background: T.infoFundo, color: T.infoTexto, border: `1px solid ${T.infoBorda}`, borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
                       >
                         👁️ Ver
                       </button>
@@ -727,11 +728,11 @@ export function TelaAnexosObra({ obra, usuario, onBack }) {
                         ⬇️ Baixar
                       </button>
                       {podeExcluir && (
-                        <button
+                        <button title="Remover" className="km-botao-remover"
                           onClick={() => excluirArquivo(a)}
-                          style={{ padding: "6px 10px", background: T.erroFundo, color: RED, border: "1px solid " + RED + "55", borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+                          style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}
                         >
-                          🗑️
+                          <IconeLixeira />
                         </button>
                       )}
                     </div>
@@ -743,7 +744,7 @@ export function TelaAnexosObra({ obra, usuario, onBack }) {
         )}
       </div>
 
-      <Modal show={modalUpload} title="⬆️ Anexar Arquivo" onClose={() => { if (!progresso.fase) { setModalUpload(false); setArquivoSelecionado(null); setDescricaoUpload(""); } }}>
+      <Modal show={modalUpload} title="Anexar Arquivo" onClose={() => { if (!progresso.fase) { setModalUpload(false); setArquivoSelecionado(null); setDescricaoUpload(""); } }}>
         {progresso.fase ? (
           <div style={{ padding: 20, textAlign: "center" }}>
             <div style={{ fontSize: 32, marginBottom: 12 }}>⬆️</div>

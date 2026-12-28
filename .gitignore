@@ -20,3 +20,8 @@ dist-preview/
 
 # Dossiê de marca (capturas geradas localmente; a pasta oficial fica no Desktop)
 /dossie/
+
+# Entregas de clientes finais: NUNCA dentro de public/ (vira URL pública sem senha).
+# Projetos executivos levam nome, CPF/matrícula, endereço e GPS do cliente: o que
+# o cliente recebe sai por rota autenticada ou fora do repositório, não pelo deploy.
+/clientes-privado/

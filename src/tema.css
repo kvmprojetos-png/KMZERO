@@ -1,145 +1,196 @@
-/* ═══════════════════════════════════════════════════════════════
-   TOKENS DE TEMA — KMZERO
-   Fonte única das cores do app. O tema é decidido por src/lib/useTema.js
-   (e pelo script anti-FOUC de app/index.html), que grava data-tema no <html>.
-   Padrão: escuro no escritório (PC >= 1024), claro no app de campo (sol no canteiro).
-   Os hex de src/theme.js (NAVY, GOLD...) continuam fixos; aqui ficam só os
-   valores que mudam entre claro e escuro, usados via T.* de theme.js.
-   ═══════════════════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════════════════════════
+   SISTEMA DE COR — KMZERO · Marineli Systems
+   ───────────────────────────────────────────────────────────────────────────
+   Três rampas vindas da marca (verde #009246, vermelho #CE2B37, grafite #1B1B1B
+   sobre papel #F5F5F2 / #E2E2DE) mais uma rampa âmbar ancorada no único quente
+   que o manual sanciona (Alerta #9A5B00). Nada fora disso.
+
+   REGRA DE USO (proporção 60/25/10/5 do manual):
+     · neutros  → superfícies, texto, bordas, a maior parte da tela
+     · verde    → ação principal, positivo, marca. Só isso.
+     · vermelho → destrutivo e negativo. Só isso.
+     · âmbar    → pendência e atenção. Só isso.
+   Número que não pede atenção é tinta neutra, não cor.
+
+   As cores de GRÁFICO são as únicas escolhidas por legibilidade e não por
+   hierarquia: verde/âmbar/vermelho em degraus de luminosidade que passam no
+   teste de daltonismo (ver --km-serie-*). Sempre acompanhadas de rótulo.
+   ═══════════════════════════════════════════════════════════════════════════ */
 
 :root {
+  /* ── Rampas (não usar direto nas telas; use os tokens semânticos abaixo) ── */
+  --n-0:#ffffff;  --n-25:#faf9f7; --n-50:#f5f5f2; --n-100:#ecebe7; --n-150:#e2e2de;
+  --n-200:#d6d6d1; --n-300:#bcbcb6; --n-400:#989da2; --n-500:#767b81; --n-600:#555b61;
+  --n-700:#41464b; --n-800:#2c3033; --n-900:#1b1b1b; --n-950:#121417;
+
+  --v-50:#e6f4ec; --v-100:#c6e8d5; --v-200:#92d4b0; --v-300:#52bc89; --v-400:#12a564;
+  --v-500:#009246; --v-600:#007a3a; --v-700:#00602f; --v-800:#0a4926; --v-900:#0c3520;
+
+  --r-50:#fdebec; --r-100:#f9ccd0; --r-200:#f0a0a7; --r-300:#e8616d; --r-400:#da3f4c;
+  --r-500:#ce2b37; --r-600:#b3202c; --r-700:#8d1922; --r-800:#6b141b; --r-900:#4a1014;
+
+  --a-50:#fdf4e3; --a-100:#f9e4b8; --a-200:#f2cd79; --a-300:#eca400; --a-400:#c98300;
+  --a-500:#a96c00; --a-600:#9a5b00; --a-700:#7a4700;
+
   color-scheme: light;
 
-  /* Fundos e superfícies */
-  --km-fundo: #f7fbfc;
-  --km-fundo-externo: #052f3d;
-  --km-superficie: #ffffff;
-  --km-superficie2: #eef4f6;
-  --km-superficie3: #ffffff;
+  /* Fundos e superfícies — papel da marca, cartão branco por cima */
+  --km-fundo: var(--n-50);
+  --km-fundo-externo: var(--n-900);
+  --km-superficie: var(--n-0);
+  --km-superficie2: var(--n-100);
+  --km-superficie3: var(--n-25);
 
-  /* Bordas e contorno */
-  --km-borda: #e0e9ed;
-  --km-borda2: #c6d3d9;
-  --km-contorno: #052f3d;
+  /* Bordas */
+  --km-borda: var(--n-150);
+  --km-borda2: var(--n-200);
+  --km-contorno: var(--v-600);
 
   /* Texto */
-  --km-titulo: #052f3d;
-  --km-texto: #22343b;
-  --km-texto2: #5c6b73;
-  --km-texto3: #6f7d84;
-  --km-desabilitado: #b8c2c7;
-  --km-desabilitado-fundo: #cfd8dc;
+  --km-titulo: var(--n-900);
+  --km-texto: var(--n-800);
+  --km-texto2: var(--n-600);
+  --km-texto3: var(--n-500);
+  --km-desabilitado: var(--n-400);
+  --km-desabilitado-fundo: var(--n-200);
 
   /* Formulários */
-  --km-input-fundo: #ffffff;
-  --km-input-borda: #dfe8ec;
-  --km-input-texto: #052f3d;
-  --km-placeholder: #74838a;
-  --km-seta-select: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%234b5563' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+  --km-input-fundo: var(--n-0);
+  --km-input-borda: var(--n-200);
+  --km-input-texto: var(--n-900);
+  --km-placeholder: var(--n-500);
+  --km-seta-select: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23555b61' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
 
-  /* Sombras */
-  --km-sombra: 0 2px 8px rgba(0,0,0,0.06);
-  --km-sombra2: 0 20px 60px rgba(0,0,0,0.30);
+  /* Sombras — discretas: o cartão se separa pela borda, não pelo drama */
+  --km-sombra: 0 1px 2px rgba(27,27,27,0.05), 0 2px 8px rgba(27,27,27,0.04);
+  --km-sombra2: 0 24px 60px rgba(18,20,23,0.28);
 
-  /* Ação e moldura (iguais nos dois temas, exceto o fundo do menu) */
-  --km-acento: #ffb830;
-  --km-barra: #052f3d;
-  --km-menu-fundo: #052f3d;
-  --km-menu-fundo2: #06384a;
-  --km-menu-borda: rgba(255,255,255,0.08);
-  --km-menu-texto: rgba(255,255,255,0.86);
-  --km-menu-texto2: rgba(255,255,255,0.62);
-  --km-menu-hover: rgba(255,255,255,0.07);
-  --km-menu-ativo: rgba(255,184,48,0.14);
+  /* Ação e moldura */
+  --km-acento: var(--v-600);
+  --km-acento-fundo: var(--v-50);
+  --km-acento-borda: var(--v-100);
+  --km-barra: var(--n-900);
+
+  /* Menu — grafite da marca, um grau acima do preto para não brigar com o papel */
+  --km-menu-fundo: #1b1d1f;
+  --km-menu-fundo2: #26292b;
+  --km-menu-borda: rgba(255,255,255,0.09);
+  --km-menu-texto: rgba(255,255,255,0.82);
+  --km-menu-texto2: rgba(255,255,255,0.52);
+  --km-menu-hover: rgba(255,255,255,0.06);
+  --km-menu-ativo: rgba(0,177,89,0.16);
 
   /* Caixas semânticas */
-  --km-info-fundo: #eaf4ff;
-  --km-info-borda: #bfdcf7;
-  --km-info-texto: #0c4a6e;
-  --km-sucesso-fundo: #f0fdf4;
-  --km-sucesso-borda: #bbf0d2;
-  --km-sucesso-texto: #14532d;
-  --km-aviso-fundo: #fef9e7;
-  --km-aviso-borda: #f5dfa0;
-  --km-aviso-texto: #8b6f00;
-  --km-erro-fundo: #fef2f2;
-  --km-erro-borda: #f5c2c2;
-  --km-erro-texto: #991b1b;
-  --km-roxo-fundo: #f3e8ff;
-  --km-roxo-borda: #d8c4f5;
-  --km-roxo-texto: #5b21b6;
+  --km-info-fundo: var(--n-100);
+  --km-info-borda: var(--n-200);
+  --km-info-texto: var(--n-700);
+  --km-sucesso-fundo: var(--v-50);
+  --km-sucesso-borda: var(--v-100);
+  --km-sucesso-texto: var(--v-700);
+  --km-aviso-fundo: var(--a-50);
+  --km-aviso-borda: var(--a-100);
+  --km-aviso-texto: var(--a-600);
+  --km-erro-fundo: var(--r-50);
+  --km-erro-borda: var(--r-100);
+  --km-erro-texto: var(--r-600);
+  /* "roxo" é um nome herdado: hoje é a caixa neutra de destaque */
+  --km-roxo-fundo: var(--n-100);
+  --km-roxo-borda: var(--n-200);
+  --km-roxo-texto: var(--n-700);
+
+  /* Séries de gráfico — validadas para daltonismo sobre o fundo claro
+     (CVD ΔE 12.3 · visão normal ΔE 19.3). Sempre com rótulo junto. */
+  --km-serie-bom: #006530;
+  --km-serie-atencao: #eca400;
+  --km-serie-critico: #e8616d;
+  --km-serie-neutra: var(--n-400);
+  --km-grade: var(--n-150);
 }
 
-/* Superfícies escuras cinza-azuladas (não navy) para o menu e a barra em navy
-   continuarem se destacando. */
+/* ── Tema escuro: degraus próprios a partir do fundo #121417 da marca ────────
+   Quatro superfícies dão profundidade; preto chapado some com o grafite. */
 :root[data-tema="escuro"] {
   color-scheme: dark;
 
-  --km-fundo: #081a21;
-  --km-fundo-externo: #03121a;
-  --km-superficie: #0f242c;
-  --km-superficie2: #163039;
-  --km-superficie3: #1a3641;
+  --km-fundo: var(--n-950);
+  --km-fundo-externo: #0b0d0f;
+  --km-superficie: #191c20;
+  --km-superficie2: #212529;
+  --km-superficie3: #2a2f34;
 
-  --km-borda: rgba(255,255,255,0.10);
-  --km-borda2: rgba(255,255,255,0.22);
-  --km-contorno: #3fc1d6;
+  --km-borda: rgba(255,255,255,0.09);
+  --km-borda2: rgba(255,255,255,0.18);
+  --km-contorno: var(--v-300);
 
-  --km-titulo: #eaf3f5;
-  --km-texto: #d5e1e5;
-  --km-texto2: #9fb3bb;
-  --km-texto3: #7f939b;
-  --km-desabilitado: #5d717a;
-  --km-desabilitado-fundo: #2a4652;
+  --km-titulo: #f2f2ee;
+  --km-texto: #dcdcd7;
+  --km-texto2: #a3a9ae;
+  --km-texto3: #878d93;
+  --km-desabilitado: #5f666c;
+  --km-desabilitado-fundo: #343a40;
 
-  --km-input-fundo: #0c1f26;
-  --km-input-borda: rgba(255,255,255,0.16);
-  --km-input-texto: #eaf3f5;
-  --km-placeholder: #6e8590;
-  --km-seta-select: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23c9d6db' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+  --km-input-fundo: #15181b;
+  --km-input-borda: rgba(255,255,255,0.14);
+  --km-input-texto: #f2f2ee;
+  --km-placeholder: #878d93;
+  --km-seta-select: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a3a9ae' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
 
-  --km-sombra: 0 2px 8px rgba(0,0,0,0.35);
-  --km-sombra2: 0 20px 60px rgba(0,0,0,0.60);
+  --km-sombra: 0 1px 2px rgba(0,0,0,0.40), 0 2px 10px rgba(0,0,0,0.30);
+  --km-sombra2: 0 24px 60px rgba(0,0,0,0.65);
 
-  --km-acento: #ffb830;
-  --km-barra: #052f3d;
-  --km-menu-fundo: #04161d;
-  --km-menu-fundo2: #071f28;
-  --km-menu-borda: rgba(255,255,255,0.06);
-  --km-menu-texto: rgba(255,255,255,0.86);
-  --km-menu-texto2: rgba(255,255,255,0.62);
-  --km-menu-hover: rgba(255,255,255,0.07);
-  --km-menu-ativo: rgba(255,184,48,0.14);
+  --km-acento: var(--v-300);
+  --km-acento-fundo: rgba(0,146,70,0.16);
+  --km-acento-borda: rgba(82,188,137,0.34);
+  --km-barra: #16181c;
 
-  --km-info-fundo: rgba(32,148,255,0.14);
-  --km-info-borda: rgba(32,148,255,0.35);
-  --km-info-texto: #8fc6ff;
-  --km-sucesso-fundo: rgba(37,181,121,0.14);
-  --km-sucesso-borda: rgba(37,181,121,0.38);
-  --km-sucesso-texto: #7fe0b6;
-  --km-aviso-fundo: rgba(255,184,48,0.14);
-  --km-aviso-borda: rgba(255,184,48,0.38);
-  --km-aviso-texto: #ffd27a;
-  --km-erro-fundo: rgba(239,71,111,0.14);
-  --km-erro-borda: rgba(239,71,111,0.40);
-  --km-erro-texto: #ff9db1;
-  --km-roxo-fundo: rgba(124,58,237,0.16);
-  --km-roxo-borda: rgba(124,58,237,0.40);
-  --km-roxo-texto: #c4a6ff;
+  --km-menu-fundo: #0e1013;
+  --km-menu-fundo2: #171a1d;
+  --km-menu-borda: rgba(255,255,255,0.07);
+  --km-menu-texto: rgba(255,255,255,0.84);
+  --km-menu-texto2: rgba(255,255,255,0.54);
+  --km-menu-hover: rgba(255,255,255,0.06);
+  --km-menu-ativo: rgba(82,188,137,0.18);
+
+  --km-info-fundo: rgba(255,255,255,0.06);
+  --km-info-borda: rgba(255,255,255,0.16);
+  --km-info-texto: #c3c8cd;
+  --km-sucesso-fundo: rgba(0,146,70,0.16);
+  --km-sucesso-borda: rgba(18,165,100,0.36);
+  --km-sucesso-texto: #6ed6a0;
+  --km-aviso-fundo: rgba(154,91,0,0.20);
+  --km-aviso-borda: rgba(201,131,0,0.40);
+  --km-aviso-texto: #e5b55a;
+  --km-erro-fundo: rgba(206,43,55,0.16);
+  --km-erro-borda: rgba(218,63,76,0.40);
+  --km-erro-texto: #f29aa3;
+  --km-roxo-fundo: rgba(255,255,255,0.06);
+  --km-roxo-borda: rgba(255,255,255,0.16);
+  --km-roxo-texto: #c3c8cd;
+
+  /* Séries no escuro: degraus próprios, validados sobre #191c20
+     (CVD ΔE 10.3 · visão normal ΔE 16.9 · contraste ≥ 3:1). */
+  --km-serie-bom: #007a3e;
+  --km-serie-atencao: #dcaa33;
+  --km-serie-critico: #f07a85;
+  --km-serie-neutra: #767b81;
+  --km-grade: rgba(255,255,255,0.09);
 }
 
-/* Fundo da página segue o tema antes mesmo do React (evita piscar claro e a
-   borda clara do overscroll no iOS). */
-html, body {
-  background: var(--km-fundo);
-}
+html, body { background: var(--km-fundo); }
+.km-app-wrapper ::placeholder { color: var(--km-placeholder); }
+#km-doc-page { color-scheme: light; }
 
-/* Placeholder só dentro do app: o HTML de PDF/impressão não usa var(). */
-.km-app-wrapper ::placeholder {
-  color: var(--km-placeholder);
+/* ── Estados de interação ───────────────────────────────────────────────────
+   Ação destrutiva fica quieta até a pessoa chegar nela: vermelho é 5% da tela,
+   não um botão repetido em cada linha de uma lista. */
+.km-botao-remover:hover,
+.km-botao-remover:focus-visible {
+  border-color: var(--km-erro-borda);
+  color: var(--km-erro-texto);
+  background: var(--km-erro-fundo);
 }
-
-/* Preview de PDF é sempre papel branco, mesmo no tema escuro. */
-#km-doc-page {
-  color-scheme: light;
-}
+.km-indicador { transition: border-color .15s, transform .15s; }
+.km-indicador:hover { border-color: var(--km-borda2); }
+.km-indicador:active { transform: translateY(1px); }
+.km-botao-icone:hover,
+.km-botao-icone:focus-visible { border-color: var(--km-borda2); background: var(--km-superficie2); color: var(--km-texto); }

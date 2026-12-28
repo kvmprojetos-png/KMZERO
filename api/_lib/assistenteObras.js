@@ -53,6 +53,21 @@ export async function contextoObraAssistente(db, empresaId, obraId, perfil, agor
   return contexto;
 }
 
+/* Tetos diários da IA (Groq), configuráveis no servidor:
+     IA_LIMITE_EMPRESA_DIA  teto por empresa          (padrão 20)
+     IA_LIMITE_GLOBAL_DIA   disjuntor de custo geral  (padrão 1000)
+   O teto global existe para a conta não estourar se algo disparar em loop, e
+   NÃO para dividir a IA entre as empresas: por isso o padrão fica bem acima do
+   teto por empresa. Antes o global era 40 fixo somando todas as empresas do SaaS
+   -- duas contas gratuitas gastando 20 cada derrubavam a IA de todos os clientes
+   pagantes pelo resto do dia. Suba o global ao entrar empresa nova. */
+const limiteDia = (nome, padrao) => {
+  const n = Number.parseInt(process.env[nome] ?? '', 10);
+  return Number.isInteger(n) && n > 0 ? n : padrao;
+};
+export const LIMITE_IA_EMPRESA_DIA = () => limiteDia('IA_LIMITE_EMPRESA_DIA', 20);
+export const LIMITE_IA_GLOBAL_DIA = () => limiteDia('IA_LIMITE_GLOBAL_DIA', 1000);
+
 // Reserva atômica; falhas do provedor também contam para evitar repetição abusiva.
 // Coleção privada fora de empresas, inacessível ao SDK do navegador pelas regras.
 export async function reservarAnalise(db, empresaId, uid, agora = Date.now()) {
@@ -63,7 +78,11 @@ export async function reservarAnalise(db, empresaId, uid, agora = Date.now()) {
   await db.runTransaction(async tx => {
     const docs = await Promise.all(refs.map(r=>tx.get(r)));
     const estados = docs.map(s=>s.data() || {});
-    if ((estados[0].quantidade || 0) >= 40 || (estados[1].quantidade || 0) >= 20)
+    // Mensagens separadas: a empresa que não gastou a própria cota precisa saber que
+    // o limite não foi dela (o texto antigo culpava o cliente pelo teto do servidor).
+    if ((estados[0].quantidade || 0) >= LIMITE_IA_GLOBAL_DIA())
+      throw new ErroAssistente(429,'A IA atingiu o limite do servidor hoje. Avise o suporte do KMZERO.');
+    if ((estados[1].quantidade || 0) >= LIMITE_IA_EMPRESA_DIA())
       throw new ErroAssistente(429,'Limite diário de análises atingido. Tente novamente amanhã.');
     if (estados[2].ultimoEm && agora - estados[2].ultimoEm < 10000)
       throw new ErroAssistente(429,'Aguarde alguns segundos antes de pedir outra análise.');

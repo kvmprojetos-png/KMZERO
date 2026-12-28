@@ -199,6 +199,14 @@ export const DEFAULT_TRABALHADORES = [
    GERADOR DE 30 DIAS — pré-popula tudo
    Só roda pela tela "Gerar 30 dias" (dados fictícios, empresa de teste)
 ════════════════════════════════════ */
+// Entregas de material usadas nos recebimentos de exemplo
+const ENTREGAS_EXEMPLO = [
+  { material: "Cimento CP-II", qtd: "40 saco", conformidade: "Conforme", obs: "Conferido na descarga, embalagem íntegra." },
+  { material: "Areia Lavada", qtd: "6 m³", conformidade: "Conforme", obs: "" },
+  { material: "Bloco Cerâmico 14x19x39", qtd: "2 milheiro", conformidade: "Divergência", obs: "Chegaram 60 blocos quebrados. Fornecedor avisado." },
+  { material: "Vergalhão 10mm", qtd: "25 barra", conformidade: "Conforme", obs: "" },
+];
+
 /* Opções (todas com o comportamento antigo por padrão):
    fotosPorDia   fotos por obra por dia útil (5; a demo usa 2 para caber no localStorage)
    obras         lista de obras (DEFAULT_OBRAS; a demo passa DEMO_OBRAS com nomes neutros)
@@ -337,7 +345,7 @@ export function gerarDadosMes30Dias({ fotosPorDia = 5, obras = DEFAULT_OBRAS, tr
         // Placeholder em texto (sem canvas, leve). width/height explícitos: sem eles o html2canvas do PDF
         // recorta só o canto (tamanho natural 200×150 de um SVG só com viewBox) e a foto sai como retângulo liso.
         const placeholderUrl = `data:image/svg+xml;utf8,${encodeURIComponent(
-          `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"><defs><linearGradient id="g${numero}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${["#0f2151","#0891b2","#16a34a","#7c3aed"][idxObra % 4]}"/><stop offset="1" stop-color="#000"/></linearGradient></defs><rect width="800" height="600" fill="url(#g${numero})"/><text x="400" y="240" font-size="120" text-anchor="middle" fill="rgba(255,255,255,0.2)" font-family="Arial">${["🏗️","🏛️","🏟️","🛣️"][idxObra % 4]}</text><text x="400" y="350" font-size="34" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-weight="bold">${obra.nome.substring(0, 28)}</text><text x="400" y="395" font-size="22" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Arial">Foto #${String(numero).padStart(3, "0")} — ${dataStr}</text><rect x="40" y="490" width="720" height="80" rx="10" fill="rgba(0,0,0,0.6)" stroke="#f5a623" stroke-width="3"/><text x="60" y="525" font-size="22" fill="#f5a623" font-family="Arial,sans-serif" font-weight="bold">KMZERO</text><text x="60" y="555" font-size="16" fill="#fff" font-family="Arial">Foto #${String(numero).padStart(3, "0")} — ${horaFoto}</text><text x="740" y="525" font-size="14" fill="#fff" text-anchor="end" font-family="Arial">📅 ${dataStr}</text><text x="740" y="555" font-size="14" fill="#fff" text-anchor="end" font-family="Arial">👷 ${obra.encarregado}</text></svg>`
+          `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"><defs><linearGradient id="g${numero}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${["#1b1b1b","#007a3a","#009246","#555b61"][idxObra % 4]}"/><stop offset="1" stop-color="#000"/></linearGradient></defs><rect width="800" height="600" fill="url(#g${numero})"/><text x="400" y="240" font-size="120" text-anchor="middle" fill="rgba(255,255,255,0.2)" font-family="Arial">${["🏗️","🏛️","🏟️","🛣️"][idxObra % 4]}</text><text x="400" y="350" font-size="34" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-weight="bold">${obra.nome.substring(0, 28)}</text><text x="400" y="395" font-size="22" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="Arial">Foto #${String(numero).padStart(3, "0")} — ${dataStr}</text><rect x="40" y="490" width="720" height="80" rx="10" fill="rgba(0,0,0,0.6)" stroke="#9a5b00" stroke-width="3"/><text x="60" y="525" font-size="22" fill="#9a5b00" font-family="Arial,sans-serif" font-weight="bold">KMZERO</text><text x="60" y="555" font-size="16" fill="#fff" font-family="Arial">Foto #${String(numero).padStart(3, "0")} — ${horaFoto}</text><text x="740" y="525" font-size="14" fill="#fff" text-anchor="end" font-family="Arial">📅 ${dataStr}</text><text x="740" y="555" font-size="14" fill="#fff" text-anchor="end" font-family="Arial">👷 ${obra.encarregado}</text></svg>`
         )}`;
         fotosObras.push({
           id: fotoId++,
@@ -482,7 +490,7 @@ export function gerarDadosMes30Dias({ fotosPorDia = 5, obras = DEFAULT_OBRAS, tr
           trabNome: nomeTrab[trabEsc.id] || `Trabalhador ${trabEsc.id}`,
           obraOrigem: obraA.id,
           obraDestino: obraB.id,
-          tipo: Math.random() < 0.6 ? "hoje" : "definitiva",
+          tipo: Math.random() < 0.6 ? "hoje" : "definitivo",
           motivo: ["Reforço para a concretagem", "Apoio na alvenaria", "Substituir falta da equipe"][Math.floor(Math.random() * 3)],
           solicitante: obraA.encarregado,
           status: d <= 1 ? "Aguardando" : "Aprovado",
@@ -543,6 +551,8 @@ export function gerarDadosMes30Dias({ fotosPorDia = 5, obras = DEFAULT_OBRAS, tr
         data: dataStr,
         forma: "Transferência",
         observacao: "",
+        // Campos que a tela Recebimentos mostra (sem eles o exemplo aparecia vazio, só com "—")
+        ...ENTREGAS_EXEMPLO[Math.floor(d / 7) % ENTREGAS_EXEMPLO.length],
       });
     }
 
@@ -1741,7 +1751,7 @@ export const CATALOGO_EQUIPAMENTOS_NOMES = CATALOGO_EQUIPAMENTOS.map(e => e.nome
 export const MATERIAL_INFO = {};
 MATERIAIS_BANCO_DETALHADO.forEach(m => { MATERIAL_INFO[m.nome] = m; });
 export const EQUIP_COLOR = { "Em Uso": BLUE, "Quebrada": RED, "Disponível": GREEN };
-export const STATUS_COLOR = { "Presente": GREEN, "Meia": "#0284c7", "Falta": RED, "Atestado": ORANGE, "Feriado": "#7c3aed" };
+export const STATUS_COLOR = { "Presente": GREEN, "Meia": "#555b61", "Falta": RED, "Atestado": ORANGE, "Feriado": "#555b61" };
 
 export const EMPRESA_TEMPLATE = {
   razaoSocial: "",
@@ -1769,6 +1779,9 @@ export const EMPRESA_TEMPLATE = {
   valorCafeTarde: 0,
   valorMarmita: 0,
   valorLanche: 0,
+  // Hora extra na folha (Sistema → Empresa). Desligada por padrão: a folha paga pelos dias,
+  // como sempre pagou. Os números em null caem nos padrões de lib/folha.js (9h, 8h na sexta, 50%).
+  heAutomatica: false, heDesde: null, heHorasDia: null, heHorasSexta: null, heAdicional: null,
 };
 
 // Funcionários do escritório (custo INDIRETO, rateado entre obras ativas)

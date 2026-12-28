@@ -1,22 +1,31 @@
 import { TabelaResumoEquipe } from "./equipe.jsx";
-import { gerarSolicitacaoPedidoPDF } from "./suprimentos.jsx";
+import { gerarSolicitacaoPedidoPDF, CampoValorPedido } from "./suprimentos.jsx";
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend } from "recharts";
-import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T } from "../theme.js";
-import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm, dataLocalIso } from "../utils.js";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, LabelList } from "recharts";
+import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T , DISPLAY_FONT, ACAO } from "../theme.js";
+import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm, dataLocalIso, diasUteisDoMes, folhaEstimadaMes, veioTrabalhar } from "../utils.js";
 import { cloudRefs, enviarFotoNuvem, observarFotosNuvem, semUndefined, enviarDocNuvem, removerDocNuvem, observarColecaoNuvem, store } from "../lib/store.js";
 import { FILE_DB_VERSION, FILE_STORE_NAME, openFileDB, fileStore, lerArquivoComoBase64, formatarTamanhoBytes, iconePorTipoArquivo } from "../lib/fileStore.js";
 import { carregarScript, carregarPDFLibs, KM_PDF_PAGE_CSS, KM_PDF_CSS, gerarHeaderHTML, gerarFooterHTML, gerarAssinaturasHTML, fmtQtd, abrirOuBaixarHTML } from "../lib/pdf.js";
 import { DEFAULT_FORNECEDORES, DEFAULT_OBRAS, DEFAULT_TRABALHADORES, gerarDadosMes30Dias, DEFAULT_EQUIPS, CARGOS, detectarUnidade, CATALOGO_KM_FULL, CAT_KM_BUSCA, CAT_KM_CATEGORIAS, CAT_KM_SUBCATEGORIAS, MATERIAIS_BANCO_DETALHADO, MATERIAIS_BANCO, MATERIAIS, CATALOGO_FROTA, CATALOGO_FROTA_NOMES, CATALOGO_EQUIPAMENTOS, CATALOGO_EQUIPAMENTOS_NOMES, MATERIAL_INFO, EQUIP_COLOR, STATUS_COLOR, EMPRESA_TEMPLATE, DEFAULT_FUNC_ESCRITORIO, DEFAULT_ATIVOS, VALOR_HORA_CARGO } from "../data/catalogos.js";
-import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade, UsuarioLogado } from "../components/ui.jsx";
+import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade, UsuarioLogado, CartaoGrafico, LegendaSeries, BarraSegmentada, dicaGrafico } from "../components/ui.jsx";
 import { useEscritorio } from "../components/ui.jsx";
 import { PreviaRDO, buscarRDOsDoDia, dataBRDeIso, isoDoRDO } from "../components/PreviaRDO.jsx";
 import { useTema } from "../lib/useTema.js";
 import { SinoAvisos } from "./avisos.jsx";
 import {situacaoNotificacoes} from '../lib/avisos.js';
 // Nomes das telas iguais aos do menu lateral ("Indicadores", "Alertas", "Avisos"…) e e-mail do desenvolvedor
-import { EMAIL_DEV, labelDaTela, telaPermitida } from "../components/menuGrupos.js";
+import { EMAIL_DEV, labelDaTela, telaPermitida, itemDaTela } from "../components/menuGrupos.js";
+import { Icone } from "../components/Icones.jsx";
+import { BotaoTutorial } from "../components/PlayerTutorial.jsx";
+/* Ícone de uma tela: o MESMO do menu lateral (menuGrupos.js), para o celular e o
+   escritório falarem a mesma língua. Tela fora do menu leva um nome próprio. */
+const ICONE_EXTRA = { minha_conta: "user" };
+const iconeDaTela = (nav) => itemDaTela(nav)?.icone || ICONE_EXTRA[nav] || "info";
 import { normId, mesmoId } from "../lib/ids.js";
+import { diasAte } from "../lib/datas.js";
+import { valorDigitado } from "../lib/folha.js";
+import { valorDoPedido } from "../lib/custos.js";
 
 /* ── Documentos de saída (PDF/impressão) desta tela: padrão do núcleo (src/lib/pdf.js) ──
    Regras: só dados da EMPRESA CLIENTE (Sistema → Empresa), cores só em hex fixo, classes
@@ -42,12 +51,12 @@ async function empresaDoDocumento(empresa) {
   try { return (await store.get("empresa")) || {}; } catch { return {}; }
 }
 const seloHTML = (texto, tom) => `<span class="selo${tom ? " " + tom : ""}">${escHTML(texto || "—")}</span>`;
-const TOM_PRESENCA = { Presente: "ok", Falta: "erro", Atestado: "alerta" };
+const TOM_PRESENCA = { Presente: "ok", Meia: "ok", Falta: "erro", Atestado: "alerta" };
 const TOM_PEDIDO = { Aprovado: "ok", Negado: "erro", Aguardando: "alerta" };
 const TOM_EQUIP = { "Disponível": "ok", "Quebrada": "erro" };
 
 export function TelaHome({ obra, usuario, mensagens, trabalhadores, presencasHoje, avisosNaoLidos = 0, onNav, onLogout }) {
-  const presentes = Object.values(presencasHoje).filter(v => v === "Presente").length;
+  const presentes = Object.values(presencasHoje).filter(veioTrabalhar).length;
   const faltas    = Object.values(presencasHoje).filter(v => v === "Falta").length;
   const atestados = Object.values(presencasHoje).filter(v => v === "Atestado").length;
   const novasMsgs = (mensagens || []).filter(m => mesmoId(m.para, usuario?.id) && !m.lida).length;
@@ -62,7 +71,7 @@ export function TelaHome({ obra, usuario, mensagens, trabalhadores, presencasHoj
       <div style={{ background: `linear-gradient(180deg,${NAVY} 0%,${NAVY2} 100%)`, padding: "10px 14px 12px", paddingTop: "max(10px, env(safe-area-inset-top, 10px))", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
           <div>
-            <div><span style={{ fontWeight: 900, fontSize: 20, color: "#fff", letterSpacing: -1 }}>KM</span><span style={{ fontWeight: 900, fontSize: 20, color: GOLD, letterSpacing: -1 }}>ZERO</span></div>
+            <div><span style={{ fontWeight: 800, fontSize: 20, color: "#fff", letterSpacing: -1 }}>KM</span><span style={{ fontWeight: 800, fontSize: 20, color: GOLD, letterSpacing: -1 }}>ZERO</span></div>
             <div style={{ fontSize: 8, color: "rgba(255,255,255,0.5)", letterSpacing: 2.5 }}>GESTÃO DE OBRAS</div>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -84,15 +93,16 @@ export function TelaHome({ obra, usuario, mensagens, trabalhadores, presencasHoj
           <button type="button" onClick={()=>onNav('avisos')} style={{background:NAVY,color:'#fff',border:0,borderRadius:8,padding:'11px 14px',fontWeight:700,cursor:'pointer'}}>Abrir Avisos e ativar</button>
         </section>}
         <div style={{ marginBottom: 14 }} className="km-card-anim">
-          <div style={{ fontSize: 22, fontWeight: 800, color: T.titulo }}>
-            {emojiSaudacao} {saudacao}, {usuario?.nome?.split(" ")[0] || "Marcos"}!
+          <div style={{ fontSize: 22, fontWeight: 800, color: T.titulo, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+            <span>{emojiSaudacao} {saudacao}, {usuario?.nome?.split(" ")[0] || "Marcos"}!</span>
+            <span style={{ display: "inline-flex", margin: "-5px 0" }}><BotaoTutorial claro grande /></span>
           </div>
           <div style={{ fontSize: 13, color: T.texto2 }}>Encarregado • {new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })}</div>
           {/* Card resumo do dia */}
           {totalPresencas > 0 && (
             <div style={{
               marginTop: 10,
-              background: "linear-gradient(135deg, #0f2151 0%, #1a3370 100%)",
+              background: "linear-gradient(135deg, #1b1b1b 0%, #2a2f33 100%)",
               borderRadius: 12,
               padding: "12px 14px",
               color: "#fff",
@@ -102,18 +112,18 @@ export function TelaHome({ obra, usuario, mensagens, trabalhadores, presencasHoj
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <div style={{ display: "flex", gap: 14 }}>
                   <div>
-                    <div style={{ fontSize: 18, fontWeight: 900, color: GREEN }}>{presentes}</div>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: GREEN }}>{presentes}</div>
                     <div style={{ fontSize: 10, opacity: 0.75 }}>Presentes</div>
                   </div>
                   {faltas > 0 && (
                     <div>
-                      <div style={{ fontSize: 18, fontWeight: 900, color: RED }}>{faltas}</div>
+                      <div style={{ fontSize: 18, fontWeight: 800, color: RED }}>{faltas}</div>
                       <div style={{ fontSize: 10, opacity: 0.75 }}>Faltas</div>
                     </div>
                   )}
                   {atestados > 0 && (
                     <div>
-                      <div style={{ fontSize: 18, fontWeight: 900, color: ORANGE }}>{atestados}</div>
+                      <div style={{ fontSize: 18, fontWeight: 800, color: ORANGE }}>{atestados}</div>
                       <div style={{ fontSize: 10, opacity: 0.75 }}>Atestados</div>
                     </div>
                   )}
@@ -127,7 +137,7 @@ export function TelaHome({ obra, usuario, mensagens, trabalhadores, presencasHoj
           {totalPresencas === 0 && equipeTotal > 0 && (
             <div onClick={() => onNav("fluxo")} style={{
               marginTop: 10,
-              background: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+              background: "linear-gradient(135deg, #9a5b00 0%, #9a5b00 100%)",
               borderRadius: 12,
               padding: "12px 14px",
               color: "#fff",
@@ -140,7 +150,7 @@ export function TelaHome({ obra, usuario, mensagens, trabalhadores, presencasHoj
           )}
         </div>
         {novasMsgs > 0 && (
-          <div onClick={() => onNav("mensagens")} style={{ background: `linear-gradient(135deg,#db2777,#9d174d)`, color: "#fff", borderRadius: 12, padding: "12px 14px", marginBottom: 14, cursor: "pointer", boxShadow: "0 3px 10px #db277744" }}>
+          <div onClick={() => onNav("mensagens")} style={{ background: `linear-gradient(135deg,#ce2b37,#b3202c)`, color: "#fff", borderRadius: 12, padding: "12px 14px", marginBottom: 14, cursor: "pointer", boxShadow: "0 3px 10px #ce2b3744" }}>
             <div style={{ fontSize: 13, fontWeight: 700 }}>💬 Você tem {novasMsgs} mensagem(ns) nova(s)</div>
             <div style={{ fontSize: 11, opacity: 0.85 }}>Toque para ler</div>
           </div>
@@ -159,28 +169,31 @@ export function TelaHome({ obra, usuario, mensagens, trabalhadores, presencasHoj
             </button>
           ))}
         </div>
-        <button onClick={() => onNav("diario")} style={{ background: "#2563eb", color: "#fff", border: "none", borderRadius: 14, padding: "14px", cursor: "pointer", textAlign: "center", boxShadow: "0 4px 14px #2563eb44", marginBottom: 10, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+        <button onClick={() => onNav("diario")} style={{ background: "#555b61", color: "#fff", border: "none", borderRadius: 14, padding: "14px", cursor: "pointer", textAlign: "center", boxShadow: "0 4px 14px #555b6144", marginBottom: 10, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
           <span style={{ fontSize: 24 }}>📓</span>
           <span style={{ fontSize: 14, fontWeight: 700 }}>Diário de Obra (com Voz 🎤)</span>
         </button>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
-          <button onClick={() => onNav("produtividade")} style={{ background: GREEN, color: "#fff", border: "none", borderRadius: 14, padding: "14px 8px", cursor: "pointer", textAlign: "center", boxShadow: "0 4px 14px #16a34a44" }}>
+          <button onClick={() => onNav("produtividade")} style={{ background: GREEN, color: "#fff", border: "none", borderRadius: 14, padding: "14px 8px", cursor: "pointer", textAlign: "center", boxShadow: "0 4px 14px #00924644" }}>
             <div style={{ fontSize: 28 }}>📐</div>
             <div style={{ fontSize: 12, fontWeight: 700, marginTop: 4 }}>Produtividade</div>
           </button>
-          <button onClick={() => onNav("recebimento")} style={{ background: "#0891b2", color: "#fff", border: "none", borderRadius: 14, padding: "14px 8px", cursor: "pointer", textAlign: "center", boxShadow: "0 4px 14px #0891b244" }}>
+          <button onClick={() => onNav("recebimento")} style={{ background: "#007a3a", color: "#fff", border: "none", borderRadius: 14, padding: "14px 8px", cursor: "pointer", textAlign: "center", boxShadow: "0 4px 14px #007a3a44" }}>
             <div style={{ fontSize: 28 }}>📥</div>
             <div style={{ fontSize: 12, fontWeight: 700, marginTop: 4 }}>Recebimento</div>
           </button>
-          <button onClick={() => onNav("solicitar_mov")} style={{ background: "#7c3aed", color: "#fff", border: "none", borderRadius: 14, padding: "14px 8px", cursor: "pointer", textAlign: "center", boxShadow: "0 4px 14px #7c3aed44" }}>
+          <button onClick={() => onNav("solicitar_mov")} style={{ background: "#555b61", color: "#fff", border: "none", borderRadius: 14, padding: "14px 8px", cursor: "pointer", textAlign: "center", boxShadow: "0 4px 14px #555b6144" }}>
             <div style={{ fontSize: 28 }}>🔄</div>
             <div style={{ fontSize: 12, fontWeight: 700, marginTop: 4 }}>Mov. Pessoal</div>
           </button>
-          <button onClick={() => onNav("mov_equip")} style={{ background: "#0e7490", color: "#fff", border: "none", borderRadius: 14, padding: "14px 8px", cursor: "pointer", textAlign: "center", boxShadow: "0 4px 14px #0e749044" }}>
+          <button onClick={() => onNav("mov_equip")} style={{ background: "#006b33", color: "#fff", border: "none", borderRadius: 14, padding: "14px 8px", cursor: "pointer", textAlign: "center", boxShadow: "0 4px 14px #006b3344" }}>
             <div style={{ fontSize: 28 }}>🔧</div>
             <div style={{ fontSize: 12, fontWeight: 700, marginTop: 4 }}>Mov. Equipamentos</div>
           </button>
         </div>
+        <button type="button" onClick={() => onNav("tutoriais")} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", minHeight: 46, marginBottom: 16, background: T.superficie, color: T.titulo, border: `1px solid ${T.borda}`, borderRadius: 14, fontSize: 13.5, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>
+          <Icone nome="circle-play" tamanho={18} /> Aprender em vídeo
+        </button>
         <div style={{ background: T.superficie, borderRadius: 14, padding: "12px 14px", marginBottom: 12, boxShadow: T.sombra }}>
           <div style={{ fontWeight: 700, color: T.titulo, marginBottom: 10, fontSize: 14, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <span>Resumo de Hoje</span>
@@ -189,7 +202,7 @@ export function TelaHome({ obra, usuario, mensagens, trabalhadores, presencasHoj
           <div style={{ display: "flex", gap: 8 }}>
             {[{ v: presentes, l: "Presentes", c: GREEN, dest: "fluxo" }, { v: faltas, l: "Faltas", c: RED, dest: "fluxo" }, { v: atestados, l: "Atestados", c: ORANGE, dest: "fluxo" }].map(s => (
               <div key={s.l} onClick={() => onNav(s.dest)} style={{ flex: 1, textAlign: "center", background: T.superficie2, borderRadius: 10, padding: "8px 4px", cursor: "pointer", border: `1px solid ${s.c}33` }}>
-                <div style={{ fontSize: 20, fontWeight: 900, color: s.c }}>{s.v}</div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: s.c }}>{s.v}</div>
                 <div style={{ fontSize: 10, color: T.texto2 }}>{s.l}</div>
               </div>
             ))}
@@ -208,7 +221,7 @@ export function TelaHome({ obra, usuario, mensagens, trabalhadores, presencasHoj
               <div style={{ fontSize: 11, color: T.texto2 }}>{t.cargo}</div>
             </div>
           ))}
-          {trabalhadores.length > 3 && <div style={{ fontSize: 12, color: BLUE, marginTop: 4 }}>+{trabalhadores.length - 3} trabalhadores — toque pra ver todos</div>}
+          {trabalhadores.length > 3 && <div style={{ fontSize: 12, color: T.acento, marginTop: 4 }}>+{trabalhadores.length - 3} trabalhadores — toque pra ver todos</div>}
         </div>
       </div>
       <KMFooter />
@@ -234,6 +247,7 @@ const maisRecentes = (lista, n) => [...(lista || [])].sort((a, b) => tsLancament
 
 export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, historico, mensagens, movimentacoes, manutencoes, cronogramas, movEquip, ativos, abastecimentos, empresa, usuario, rdosEmitidos = [], fotosObras = [], diario, avisosNaoLidos = 0, onNav, onLogout, onAprovar, onNegar }) {
   const escritorio = !!useEscritorio(); // modo escritório (gestor em tela larga): versão de escritório; no app de campo continua igual
+  const { paleta } = useTema(); // hex do tema atual para o Recharts (var() não funciona em atributo SVG)
   const pendentes = pedidos.filter(p => p.status === "Aguardando").length;
   const movPendentes = (movimentacoes || []).filter(m => m.status === "Aguardando").length;
   const movEquipPendentes = (movEquip || []).filter(m => m.status === "Aguardando").length;
@@ -249,6 +263,7 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
   const [pedidoAprovando, setPedidoAprovando] = useState(null);
   const [formaPag, setFormaPag] = useState("");
   const [prazo, setPrazo] = useState("");
+  const [valorPedido, setValorPedido] = useState("");
 
   // Busca de RDO por dia (Painel do escritório): dia "AAAA-MM-DD", obra ("" = todas) e o RDO aberto na prévia
   const [buscaDiaRdo, setBuscaDiaRdo] = useState("");
@@ -259,13 +274,16 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
     setPedidoAprovando(p);
     setFormaPag(p.formaPagamento || "");
     setPrazo(p.prazoEntrega || "");
+    setValorPedido(valorDoPedido(p)?.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) || "");
   };
 
   const confirmarAprovacao = () => {
     if (!pedidoAprovando) return;
+    const v = valorDigitado(valorPedido);
+    if (v === null) { alert("⚠️ Valor não reconhecido. Digite só o número, por exemplo 1.250,50."); return; }
     const obraDoPedido = obras.find(o => mesmoId(o.id, pedidoAprovando.obraId));
     const pedidoCompleto = { ...pedidoAprovando, formaPagamento: formaPag, prazoEntrega: prazo, status: "Aprovado" };
-    onAprovar(pedidoAprovando.id, { formaPagamento: formaPag, prazoEntrega: prazo });
+    onAprovar(pedidoAprovando.id, { formaPagamento: formaPag, prazoEntrega: prazo, ...(v ? { valor: v } : {}) });
     // Gera PDF DIRETO (sem confirm — o usuário pode fechar se não quiser)
     setTimeout(() => {
       try {
@@ -286,88 +304,83 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
   const L = (nav, curto) => curto || labelDaTela(nav, nav);
   const categorias = [
     {
-      titulo: "📋 Operação Diária",
-      cor: GOLD,
+      titulo: "Operação diária",
       desc: "Relatórios, presenças e custos",
       itens: [
-        { icon: "📄", l: "RDO ABNT",      nav: "rdo",         c: GOLD,         destaque: true },
-        { icon: "📦", l: L("pedidos"),    nav: "pedidos",     c: pendentes > 0 ? RED : "#0891b2", badge: pendentes },
-        { icon: "💵", l: "Custos/Obra",   nav: "custos",      c: "#16a34a" },
-        { icon: "🧾", l: L("pagamentos"), nav: "pagamentos", c: "#10b981" },
-        { icon: "💸", l: "Desp. Avulsas", nav: "despesas",    c: "#ea580c" },
-        { icon: "📷", l: "Galeria Fotos", nav: "galeria",     c: "#7c3aed" },
-        { icon: "📊", l: L("dashboard"),  nav: "dashboard",   c: "#0d9488" },
-        { icon: "📅", l: L("calendario"), nav: "calendario",  c: "#7c3aed" },
-        { icon: "🗺️", l: "Mapa Obras",   nav: "mapa",        c: "#16a34a" },
-        { icon: "🚨", l: L("alertas"),    nav: "alertas",     c: totalAlertas > 0 ? RED : "#9ca3af", badge: totalAlertas },
+        { l: "RDO ABNT",       nav: "rdo",        destaque: true },
+        { l: L("pedidos"),     nav: "pedidos",    badge: pendentes },
+        { l: "Custos/Obra",    nav: "custos" },
+        { l: L("pagamentos"),  nav: "pagamentos" },
+        { l: "Desp. avulsas",  nav: "despesas" },
+        { l: "Galeria fotos",  nav: "galeria" },
+        { l: L("dashboard"),   nav: "dashboard" },
+        { l: L("calendario"),  nav: "calendario" },
+        { l: "Mapa das obras", nav: "mapa" },
+        { l: L("alertas"),     nav: "alertas",    badge: totalAlertas },
       ],
     },
     {
-      titulo: "👥 Recursos Humanos",
-      cor: BLUE,
-      desc: "Equipe, folha e gestão de pessoas",
+      titulo: "Equipe e pagamento",
+      desc: "Pessoas, folha e documentos",
       itens: [
-        { icon: "💰", l: L("folha_quinzenal"), nav: "folha_quinzenal", c: "#15803d" },
-        { icon: "📋", l: "Histórico Folhas", nav: "hist_folha",      c: "#059669" },
-        { icon: "💸", l: L("adiantamentos"), nav: "adiantamentos",   c: "#ea580c" },
-        { icon: "🔄", l: L("aprovar_mov"),  nav: "aprovar_mov",     c: movPendentes > 0 ? RED : "#0e7490", badge: movPendentes },
-        { icon: "👥", l: L("equipe"),       nav: "equipe",          c: BLUE },
-        { icon: "📋", l: "Fichas",          nav: "ficha",           c: ORANGE },
-        { icon: "📞", l: L("contatos"),     nav: "contatos",        c: "#0284c7" },
-        { icon: "🏥", l: L("exames"),       nav: "exames",          c: "#dc2626" },
-        { icon: "🎂", l: "Aniv. / EPI",     nav: "rh",              c: "#f59e0b" },
-        { icon: "🌴", l: L("ferias"),       nav: "ferias",          c: "#0e7490" },
-        { icon: "💵", l: "Folha Mensal",    nav: "folha_quinzenal", c: "#059669" },
+        { l: L("folha_quinzenal"), nav: "folha_quinzenal" },
+        { l: "Histórico de folhas", nav: "hist_folha" },
+        { l: L("adiantamentos"),   nav: "adiantamentos" },
+        { l: L("aprovar_mov"),     nav: "aprovar_mov", badge: movPendentes },
+        { l: L("equipe"),          nav: "equipe" },
+        { l: "Fichas",             nav: "ficha" },
+        { l: L("contatos"),        nav: "contatos" },
+        { l: L("exames"),          nav: "exames" },
+        { l: "Aniv. / EPI",        nav: "rh" },
+        { l: L("ferias"),          nav: "ferias" },
       ],
     },
     {
-      titulo: "🏗️ Obras & Recursos",
-      cor: NAVY,
+      titulo: "Obras e recursos",
       desc: "Obras, máquinas e materiais",
       itens: [
-        { icon: "🏗️", l: L("obras"),          nav: "obras",         c: NAVY },
-        { icon: "📅", l: L("cronograma"),     nav: "cronograma",    c: "#7c3aed" },
-        { icon: "🎯", l: L("cronograma_pro"), nav: "cronograma_pro", c: "#5b21b6" },
-        { icon: "🔄", l: L("mov_equip"),      nav: "mov_equip",     c: movEquipPendentes > 0 ? RED : "#0e7490", badge: movEquipPendentes },
-        { icon: "🚜", l: "Ativos/Frota",    nav: "ativos",        c: "#ea580c" },
-        { icon: "⛽", l: L("frota"),          nav: "frota",         c: "#dc7e00" },
-        { icon: "🔧", l: L("manutencao"),     nav: "manutencao",    c: "#dc2626" },
-        { icon: "⚙️", l: "Equipamentos",   nav: "equip_gestao",  c: "#475569" },
-        { icon: "🔨", l: L("ferramentas"),    nav: "ferramentas",   c: "#7c2d12" },
-        { icon: "🏪", l: L("fornecedores"),   nav: "fornecedores",  c: "#16a34a" },
-        { icon: "🤝", l: L("clientes"),       nav: "clientes",     c: "#475569" },
-        { icon: "📥", l: L("recebimento"),    nav: "recebimento",   c: "#0891b2" },
+        { l: L("obras"),          nav: "obras" },
+        { l: L("cronograma"),     nav: "cronograma" },
+        { l: L("cronograma_pro"), nav: "cronograma_pro" },
+        { l: L("mov_equip"),      nav: "mov_equip", badge: movEquipPendentes },
+        { l: "Ativos / frota",    nav: "ativos" },
+        { l: L("frota"),          nav: "frota" },
+        { l: L("manutencao"),     nav: "manutencao" },
+        { l: "Equipamentos",      nav: "equip_gestao" },
+        { l: L("ferramentas"),    nav: "ferramentas" },
+        { l: L("fornecedores"),   nav: "fornecedores" },
+        { l: L("clientes"),       nav: "clientes" },
+        { l: L("recebimento"),    nav: "recebimento" },
       ],
     },
     {
-      titulo: "📈 Análise & Comunicação",
-      cor: "#a855f7",
+      titulo: "Análise e comunicação",
       desc: "Relatórios e mensagens",
       itens: [
-        { icon: '✦', l: L('assistente'), nav: 'assistente', c: '#0b7285' },
-        { icon: "📐", l: L("produtividade"), nav: "produtividade", c: "#15803d" },
-        { icon: "📈", l: L("consolidado"),   nav: "consolidado",   c: "#a855f7" },
-        { icon: "📓", l: "Diário Obra",     nav: "diario",        c: "#2563eb" },
-        { icon: "🔔", l: L("avisos"),        nav: "avisos",        c: "#0891b2", badge: avisosNaoLidos },
-        { icon: "💬", l: L("mensagens"),     nav: "mensagens",     c: "#db2777", badge: novasMsgs },
+        { l: L("assistente"),    nav: "assistente" },
+        { l: L("produtividade"), nav: "produtividade" },
+        { l: L("consolidado"),   nav: "consolidado" },
+        { l: "Diário de obra",   nav: "diario" },
+        { l: L("avisos"),        nav: "avisos",    badge: avisosNaoLidos },
+        { l: L("mensagens"),     nav: "mensagens", badge: novasMsgs },
       ],
     },
     {
-      titulo: "⚙️ Sistema",
-      cor: "#475569",
+      titulo: "Sistema",
       desc: "Configurações e segurança",
       itens: [
-        { icon: "👤", l: "Minha Conta",   nav: "minha_conta", c: "#0891b2" },
-        { icon: "🆘", l: "Ajuda & Suporte", nav: "ajuda", c: "#16a34a" },
-        { icon: "🔗", l: L("links"),      nav: "links",   c: "#0284c7" },
-        { icon: "🔑", l: L("acessos"),    nav: "acessos", c: "#0891b2" },
-        { icon: "🏢", l: L("empresa"),    nav: "empresa", c: "#334155" },
-        { icon: "💾", l: L("backup"),     nav: "backup",  c: "#6b7280" },
-        // Itens abaixo só aparecem para o desenvolvedor (Kleber)
+        { l: "Minha conta",    nav: "minha_conta" },
+        { l: L("tutoriais"),   nav: "tutoriais" },
+        { l: "Ajuda e suporte", nav: "ajuda" },
+        { l: L("links"),       nav: "links" },
+        { l: L("acessos"),     nav: "acessos" },
+        { l: L("empresa"),     nav: "empresa" },
+        { l: L("backup"),      nav: "backup" },
+        // Só o desenvolvedor (Kleber) vê os itens abaixo
         ...(usuario?.email === EMAIL_DEV ? [
-          { icon: "🔧", l: L("diagnostico"),     nav: "diagnostico", c: "#dc2626" },
-          { icon: "🎬", l: L("gerar_simulacao"), nav: "gerar_simulacao", c: "#7c3aed" },
-          { icon: "🧹", l: L("zerar_tudo"),      nav: "zerar_tudo", c: "#dc2626" },
+          { l: L("diagnostico"),     nav: "diagnostico" },
+          { l: L("gerar_simulacao"), nav: "gerar_simulacao" },
+          { l: L("zerar_tudo"),      nav: "zerar_tudo", perigo: true },
         ] : []),
       ],
     },
@@ -379,7 +392,7 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
 
   // MODAL APROVAÇÃO COM PAGAMENTO E PRAZO — o mesmo nas duas versões (celular e escritório)
   const modalAprovacao = (
-    <Modal show={!!pedidoAprovando} title="✓ Aprovar Pedido" onClose={() => setPedidoAprovando(null)}>
+    <Modal show={!!pedidoAprovando} title="Aprovar Pedido" onClose={() => setPedidoAprovando(null)}>
       {pedidoAprovando && (() => {
         const itens = pedidoAprovando.itens || [{ material: pedidoAprovando.material, qtd: pedidoAprovando.qtd }];
         const obraDoPedido = obras.find(o => mesmoId(o.id, pedidoAprovando.obraId));
@@ -398,7 +411,7 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
               💡 Preencha forma de pagamento e prazo para o fornecedor. Após aprovar, o app pergunta se você quer gerar a <b>Solicitação de Pedido de Compra</b> em PDF para enviar.
             </div>
 
-            <label style={labelS}>💰 Forma de pagamento</label>
+            <label style={labelS}>Forma de pagamento</label>
             <select value={formaPag} onChange={e => setFormaPag(e.target.value)} style={selS}>
               <option value="">— Selecione —</option>
               <option>À vista</option>
@@ -412,8 +425,10 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
               <option>A combinar</option>
             </select>
 
-            <label style={labelS}>📅 Prazo de entrega</label>
+            <label style={labelS}>Prazo de entrega</label>
             <input value={prazo} onChange={e => setPrazo(e.target.value)} placeholder="Ex: até 02/05/2026 ou 3 dias úteis" style={inputS} />
+
+            <CampoValorPedido valor={valorPedido} onChange={setValorPedido} />
 
             {!obraDoPedido?.endereco && (
               <div style={{ background: T.erroFundo, borderRadius: 8, padding: 10, marginBottom: 12, fontSize: 11, color: RED }}>
@@ -433,10 +448,91 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
 
   /* ══════════ VERSÃO DE ESCRITÓRIO (largura >= 1024) ══════════
      Mesmos cálculos de cima; sem a lista de categorias (o menu lateral já faz isso). */
+  /* ── Leituras do Painel ─────────────────────────────────────────────────
+     Três perguntas diferentes, uma por cartão: quanta gente esteve na obra, com
+     que disciplina o diário foi fechado e onde parou o material. São as MESMAS
+     nas duas versões — escritório em três colunas, celular empilhado. Série única
+     é tinta neutra (o título já diz o que é); cor só na situação do pedido, que
+     é estado: âmbar aguardando, verde aprovado, vermelho negado. */
+  const serPresenca = ultimosDias(14).map(iso => ({
+    dia: `${iso.slice(8, 10)}/${iso.slice(5, 7)}`,
+    presentes: Object.values((historico || {})[iso] || {}).filter(veioTrabalhar).length,
+  }));
+  const temPresenca = serPresenca.some(d => d.presentes > 0);
+  // RDOs por semana: oito janelas de 7 dias terminando hoje, da mais antiga para a atual
+  const serRdo = (() => {
+    const base = new Date(); base.setHours(0, 0, 0, 0);
+    const semanas = [];
+    for (let i = 7; i >= 0; i--) {
+      const fim = new Date(base); fim.setDate(fim.getDate() - i * 7);
+      const ini = new Date(fim); ini.setDate(ini.getDate() - 6);
+      semanas.push({ ini: dataLocalIso(ini), fim: dataLocalIso(fim), dia: `${String(ini.getDate()).padStart(2, "0")}/${String(ini.getMonth() + 1).padStart(2, "0")}`, rdos: 0 });
+    }
+    (rdosEmitidos || []).forEach(r => {
+      const iso = isoDoRDO(r);
+      if (!iso) return;
+      const s = semanas.find(w => iso >= w.ini && iso <= w.fim);
+      if (s) s.rdos += 1;
+    });
+    return semanas;
+  })();
+  const temRdo = serRdo.some(s => s.rdos > 0);
+  const contagemPedidos = {};
+  (pedidos || []).forEach(p => { const s = p.status || "Sem situação"; contagemPedidos[s] = (contagemPedidos[s] || 0) + 1; });
+  const partesPedidos = [
+    { name: "Aguardando", value: contagemPedidos["Aguardando"] || 0, color: paleta.serie.atencao },
+    { name: "Aprovado",   value: contagemPedidos["Aprovado"]   || 0, color: paleta.serie.bom },
+    { name: "Recebido",   value: contagemPedidos["Recebido"]   || 0, color: paleta.serie.neutra },
+    { name: "Negado",     value: contagemPedidos["Negado"]     || 0, color: paleta.serie.critico },
+  ].filter(x => x.value > 0);
+  const cartoesGrafico = [pode("calendario"), pode("rdo"), pode("pedidos")].filter(Boolean).length;
+  const vazioGrafico = (txt) => <div style={{ color: T.texto3, fontSize: 12, padding: "18px 0" }}>{txt}</div>;
+  const leituras = (colunas) => cartoesGrafico === 0 ? null : (
+    <div style={{ display: "grid", gridTemplateColumns: colunas, gap: 12, marginBottom: 16 }}>
+      {pode("calendario") && (
+        <CartaoGrafico titulo="Presenças por dia" sub="últimos 14 dias" style={{ marginBottom: 0 }}>
+          {!temPresenca ? vazioGrafico("Nenhuma chamada registrada nos últimos 14 dias.") : (
+            <ResponsiveContainer width="100%" height={168}>
+              <LineChart data={serPresenca} margin={{ top: 4, right: 10, left: -4, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke={paleta.grade} />
+                <XAxis dataKey="dia" tick={{ fontSize: 10, fill: paleta.texto2 }} tickLine={false} axisLine={{ stroke: paleta.grade }} interval={2} />
+                <YAxis tick={{ fontSize: 10, fill: paleta.texto2 }} tickLine={false} axisLine={false} width={30} allowDecimals={false} />
+                <Tooltip {...dicaGrafico(paleta)} formatter={v => [v, "Presentes"]} />
+                <Line type="monotone" dataKey="presentes" stroke={paleta.serie.tinta} strokeWidth={2}
+                  dot={{ r: 3, fill: paleta.superficie, stroke: paleta.serie.tinta, strokeWidth: 2 }}
+                  activeDot={{ r: 5, fill: paleta.serie.tinta, stroke: paleta.superficie, strokeWidth: 2 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          )}
+        </CartaoGrafico>
+      )}
+      {pode("rdo") && (
+        <CartaoGrafico titulo="RDOs emitidos" sub="por semana, 8 semanas" style={{ marginBottom: 0 }}>
+          {!temRdo ? vazioGrafico("Nenhum RDO emitido nas últimas 8 semanas.") : (
+            <ResponsiveContainer width="100%" height={168}>
+              <BarChart data={serRdo} margin={{ top: 4, right: 10, left: -4, bottom: 0 }} barCategoryGap="28%">
+                <CartesianGrid vertical={false} stroke={paleta.grade} />
+                <XAxis dataKey="dia" tick={{ fontSize: 10, fill: paleta.texto2 }} tickLine={false} axisLine={{ stroke: paleta.grade }} />
+                <YAxis tick={{ fontSize: 10, fill: paleta.texto2 }} tickLine={false} axisLine={false} width={30} allowDecimals={false} />
+                <Tooltip {...dicaGrafico(paleta)} formatter={v => [v, "RDOs"]} labelFormatter={d => `Semana de ${d}`} />
+                <Bar dataKey="rdos" fill={paleta.serie.tinta} radius={[4, 4, 0, 0]} maxBarSize={30} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </CartaoGrafico>
+      )}
+      {pode("pedidos") && (
+        <CartaoGrafico titulo="Pedidos de material" sub="por situação" style={{ marginBottom: 0 }}>
+          {partesPedidos.length === 0 ? vazioGrafico("Nenhum pedido registrado ainda.") : <BarraSegmentada partes={partesPedidos} />}
+        </CartaoGrafico>
+      )}
+    </div>
+  );
+
   if (escritorio) {
     const hoje = hojeStr();
     const presHoje = (historico || {})[hoje] || {};
-    const presentesHoje = Object.values(presHoje).filter(v => v === "Presente").length;
+    const presentesHoje = Object.values(presHoje).filter(veioTrabalhar).length;
     const obrasAtivas = obras.filter(o => o.status === "Ativa");
     const pedidosAguardando = pedidos.filter(p => p.status === "Aguardando");
     // RDOs separados por obra (a numeração é de cada obra): obra com o RDO mais recente primeiro,
@@ -461,23 +557,33 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
     const nomeObra = (obraId, alternativa) => obras.find(o => mesmoId(o.id, obraId))?.nome || alternativa || "Obra";
     const nomeEmpresa = empresa?.nomeFantasia || empresa?.razaoSocial || "";
     const dataExtenso = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" });
-    const cartaoS = { background: T.superficie, borderRadius: 14, padding: 16, boxShadow: T.sombra };
-    const tituloSecaoS = { fontSize: 12, color: T.titulo, textTransform: "uppercase", letterSpacing: 1.5, fontWeight: 800, marginBottom: 10 };
-    const btnPeqS = (cor) => ({ background: cor, color: "#fff", border: "none", borderRadius: 8, padding: "8px 12px", fontWeight: 800, cursor: "pointer", fontSize: 11, whiteSpace: "nowrap" });
+    const cartaoS = { background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 14, padding: 16, boxShadow: T.sombra };
+    const tituloSecaoS = { fontSize: 11, color: T.texto3, textTransform: "uppercase", letterSpacing: "0.12em", fontWeight: 700, marginBottom: 12 };
+    const btnPeqS = (cor) => ({ background: cor, color: "#fff", border: "1px solid transparent", borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", fontSize: 11, whiteSpace: "nowrap", fontFamily: "inherit" });
+    /* Secundário e destrutivo ficam em contorno: só a ação principal leva bloco
+       de cor. Com dois blocos sólidos lado a lado, nenhum é o principal. */
+    const btnPeqVazadoS = (cor) => ({ background: "transparent", color: cor, border: `1px solid ${cor}`, borderRadius: 8, padding: "8px 12px", fontWeight: 700, cursor: "pointer", fontSize: 11, whiteSpace: "nowrap", fontFamily: "inherit" });
+    const btnPeqQuietoS = { background: "transparent", color: T.texto2, border: `1px solid ${T.borda2}`, borderRadius: 8, padding: "6px 12px", fontWeight: 600, cursor: "pointer", fontSize: 11, whiteSpace: "nowrap", fontFamily: "inherit" };
     const textoVazio = "Nada ainda: os lançamentos da equipe aparecem aqui.";
+    /* Indicadores: o número é SEMPRE tinta. Cor só entra quando há algo a fazer
+       (pedido parado, pendência aberta), e aí como fio na borda + ponto, nunca
+       pintando o número — senão cinco números coloridos competem entre si e
+       nenhum chama atenção. */
     const indicadores = [
-      { v: obrasAtivas.length,    l: "Obras ativas",       nav: "obras",      c: BLUE },
-      { v: trabalhadores.length,  l: "Trabalhadores",      nav: "equipe",     c: T.titulo },
-      { v: presentesHoje,         l: "Presentes hoje",     nav: "calendario", c: GREEN },
-      { v: pendentes,             l: "Pedidos aguardando", nav: "pedidos",    c: pendentes > 0 ? ORANGE : T.texto3 },
-      { v: totalPendencias,       l: "Pendências",         nav: "alertas",    c: totalPendencias > 0 ? RED : GREEN },
+      { v: obrasAtivas.length,   l: "Obras ativas",       nav: "obras" },
+      { v: trabalhadores.length, l: "Trabalhadores",      nav: "equipe" },
+      { v: presentesHoje,        l: "Presentes hoje",     nav: "calendario" },
+      { v: pendentes,            l: "Pedidos aguardando", nav: "pedidos",  estado: pendentes > 0 ? "atencao" : null },
+      { v: totalPendencias,      l: "Pendências",         nav: "alertas",  estado: totalPendencias > 0 ? "critico" : null },
     ].filter(i => pode(i.nav));
+    const corEstado = { atencao: ORANGE, critico: RED };
+
     const outrasPendencias = [
-      { icon: "🔄", l: "Movimentações de pessoal",      v: movPendentes,      nav: "aprovar_mov" },
-      { icon: "🔧", l: "Movimentações de equipamentos", v: movEquipPendentes, nav: "mov_equip" },
-      { icon: "🔔", l: "Avisos novos",                  v: avisosNaoLidos,    nav: "avisos" },
-      { icon: "💬", l: "Mensagens novas",               v: novasMsgs,         nav: "mensagens" },
-      { icon: "🚨", l: "Alertas",                       v: totalAlertas,      nav: "alertas" },
+      { l: "Movimentações de pessoal",      v: movPendentes,      nav: "aprovar_mov" },
+      { l: "Movimentações de equipamentos", v: movEquipPendentes, nav: "mov_equip" },
+      { l: "Avisos novos",                  v: avisosNaoLidos,    nav: "avisos" },
+      { l: "Mensagens novas",               v: novasMsgs,         nav: "mensagens" },
+      { l: "Alertas",                       v: totalAlertas,      nav: "alertas" },
     ].filter(i => pode(i.nav));
     // Cartões informativos (obras, RDOs, fotos): continuam no Painel; só levam à tela se ela for da pessoa
     const clique = nav => (pode(nav) ? { onClick: () => onNav(nav), cursor: "pointer" } : { onClick: undefined, cursor: "default" });
@@ -492,21 +598,28 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
             {/* (1) Cabeçalho da página + indicadores */}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 20 }}>
               <div>
-                <div style={{ fontSize: 26, fontWeight: 900, color: T.titulo, lineHeight: 1.1 }}>Painel</div>
+                <div style={{ fontFamily: DISPLAY_FONT, fontSize: 28, fontWeight: 800, letterSpacing: "-0.02em", color: T.titulo, lineHeight: 1.1, display: "flex", alignItems: "center", gap: 8 }}>Painel<BotaoTutorial claro /></div>
                 <div style={{ fontSize: 14, fontWeight: 700, color: T.texto, marginTop: 4 }}>{[nomeEmpresa, usuario?.nome || "Gestor"].filter(Boolean).join(" · ")}</div>
                 <div style={{ fontSize: 12, color: T.texto2, marginTop: 2 }}>{dataExtenso}</div>
               </div>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 {indicadores.map(i => (
-                  <div key={i.l} onClick={() => onNav(i.nav)} style={{ background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 12, padding: "10px 16px", minWidth: 118, cursor: "pointer", boxShadow: T.sombra }}>
-                    <div style={{ fontSize: 24, fontWeight: 900, color: i.c, lineHeight: 1.1 }}>{i.v}</div>
-                    <div style={{ fontSize: 11, color: T.texto2, fontWeight: 600, marginTop: 2 }}>{i.l}</div>
-                  </div>
+                  <button key={i.l} type="button" onClick={() => onNav(i.nav)} className="km-indicador"
+                    style={{ position: "relative", textAlign: "left", font: "inherit", background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 12, padding: "12px 16px 12px 15px", minWidth: 124, cursor: "pointer", boxShadow: T.sombra, overflow: "hidden" }}>
+                    {i.estado && <span aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, background: corEstado[i.estado] }} />}
+                    <span style={{ display: "block", fontFamily: DISPLAY_FONT, fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em", color: T.titulo, lineHeight: 1.05, fontVariantNumeric: "tabular-nums" }}>{i.v}</span>
+                    <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: T.texto2, fontWeight: 600, marginTop: 4 }}>
+                      {i.estado && <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: corEstado[i.estado], flexShrink: 0 }} />}
+                      {i.l}
+                    </span>
+                  </button>
                 ))}
               </div>
             </div>
 
-            {/* (2) Obras (esquerda) + Pendências (direita) */}
+            {leituras(`repeat(${cartoesGrafico}, minmax(0, 1fr))`)}
+
+            {/* (3) Obras (esquerda) + Pendências (direita) */}
             <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 16, marginBottom: 20, alignItems: "start" }}>
               <div>
                 <div style={tituloSecaoS}>Obras</div>
@@ -516,12 +629,12 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
                   <Grade min={300} gap={12}>
                     {obrasAtivas.map(o => {
                       const trabObra = trabalhadores.filter(t => mesmoId(t.obraId, o.id));
-                      const presentesObra = trabObra.filter(t => presHoje[t.id] === "Presente").length;
+                      const presentesObra = trabObra.filter(t => veioTrabalhar(presHoje[t.id])).length;
                       const ultimoRdo = maisRecentes((rdosEmitidos || []).filter(r => mesmoId(r.obraId, o.id)), 1)[0];
                       const fotos7d = (fotosObras || []).filter(f => mesmoId(f.obraId, o.id) && tsLancamento(f) >= limite7d).length;
                       const local = [o.cliente, o.endereco || o.local].filter(Boolean).join(" · ");
                       return (
-                        <div key={o.id} onClick={clique("obras").onClick} style={{ ...cartaoS, cursor: clique("obras").cursor, borderTop: `4px solid ${BLUE}` }}>
+                        <div key={o.id} onClick={clique("obras").onClick} style={{ ...cartaoS, cursor: clique("obras").cursor, border: `1px solid ${T.borda}` }}>
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                             <div style={{ fontWeight: 800, color: T.titulo, fontSize: 14, lineHeight: 1.3 }}>{o.nome}</div>
                             <Badge label={o.status} color={GREEN} small />
@@ -529,18 +642,18 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
                           {local && <div style={{ fontSize: 11, color: T.texto2, marginTop: 4 }}>{local}</div>}
                           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 12 }}>
                             <div style={{ background: T.superficie2, borderRadius: 8, padding: "8px 10px" }}>
-                              <div style={{ fontSize: 18, fontWeight: 900, color: GREEN }}>{presentesObra}<span style={{ fontSize: 11, color: T.texto2, fontWeight: 600 }}> / {trabObra.length}</span></div>
+                              <div style={{ fontFamily: DISPLAY_FONT, fontSize: 19, fontWeight: 700, color: T.titulo, fontVariantNumeric: "tabular-nums" }}>{presentesObra}<span style={{ fontSize: 12, color: T.texto3, fontWeight: 600 }}> / {trabObra.length}</span></div>
                               <div style={{ fontSize: 10, color: T.texto2 }}>Presentes hoje</div>
                             </div>
                             <div style={{ background: T.superficie2, borderRadius: 8, padding: "8px 10px" }}>
-                              <div style={{ fontSize: 18, fontWeight: 900, color: BLUE }}>{fotos7d}</div>
+                              <div style={{ fontFamily: DISPLAY_FONT, fontSize: 19, fontWeight: 700, color: T.titulo, fontVariantNumeric: "tabular-nums" }}>{fotos7d}</div>
                               <div style={{ fontSize: 10, color: T.texto2 }}>Fotos (7 dias)</div>
                             </div>
                           </div>
                           <div style={{ fontSize: 11, color: T.texto2, marginTop: 10 }}>
                             {ultimoRdo
-                              ? <>📄 Último RDO: <b style={{ color: T.titulo }}>nº {ultimoRdo.numero ?? "—"}</b> em {ultimoRdo.data || "—"}</>
-                              : <span style={{ color: T.texto3 }}>📄 Nenhum RDO emitido ainda</span>}
+                              ? <>Último RDO: <b style={{ color: T.titulo }}>nº {ultimoRdo.numero ?? "—"}</b> em {ultimoRdo.data || "—"}</>
+                              : <span style={{ color: T.texto3 }}>Nenhum RDO emitido ainda</span>}
                           </div>
                         </div>
                       );
@@ -554,22 +667,22 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
                 <div style={cartaoS}>
                   {/* Aprovar/negar pedido é de quem tem a área Suprimentos */}
                   {pode("pedidos") && <>
-                  <div style={{ fontWeight: 800, color: T.titulo, fontSize: 13, marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
-                    📦 Pedidos aguardando
-                    {pendentes > 0 && <span style={{ background: RED, color: "#fff", borderRadius: 10, padding: "1px 8px", fontSize: 11, fontWeight: 800 }}>{pendentes}</span>}
+                  <div style={{ fontFamily: DISPLAY_FONT, fontSize: 15, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}>
+                    Pedidos aguardando
+                    {pendentes > 0 && <span style={{ background: T.avisoFundo, border: `1px solid ${T.avisoBorda}`, color: T.avisoTexto, borderRadius: 10, padding: "1px 8px", fontSize: 11, fontWeight: 700 }}>{pendentes}</span>}
                   </div>
                   {pendentes === 0 && <div style={{ fontSize: 12, color: T.texto3 }}>Nenhum pedido aguardando.</div>}
                   {pedidosAguardando.slice(0, 5).map(p => {
                     const itens = p.itens || [{ material: p.material, qtd: p.qtd }];
                     const resumo = itens.slice(0, 2).map(it => `${it.material} (${it.qtd})`).join(", ") + (itens.length > 2 ? ` +${itens.length - 2}` : "");
                     return (
-                      <div key={p.id} style={{ borderLeft: `3px solid ${ORANGE}`, background: T.avisoFundo, borderRadius: 8, padding: "8px 10px", marginBottom: 8 }}>
+                      <div key={p.id} style={{ borderLeft: `3px solid ${ORANGE}`, border: `1px solid ${T.borda}`, borderLeftWidth: 3, borderLeftColor: ORANGE, background: T.superficie, borderRadius: 8, padding: "10px 12px", marginBottom: 8 }}>
                         <div style={{ fontWeight: 700, color: T.titulo, fontSize: 12 }}>{p.obra}</div>
-                        <div style={{ fontSize: 10, color: T.texto2 }}>👷 {p.enc} • {p.data}</div>
+                        <div style={{ fontSize: 11, color: T.texto3, marginTop: 2 }}>{[p.enc, p.data].filter(Boolean).join(" · ")}</div>
                         <div style={{ fontSize: 11, color: T.texto, marginTop: 3 }}>{resumo}</div>
                         <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                          <button onClick={() => abrirAprovacao(p)} style={{ ...btnPeqS(GREEN), flex: 2 }}>✓ Aprovar</button>
-                          <button onClick={() => onNegar(p.id)} style={{ ...btnPeqS(RED), flex: 1 }}>✕ Negar</button>
+                          <button onClick={() => abrirAprovacao(p)} style={{ ...btnPeqS(ACAO), flex: 2 }}>Aprovar</button>
+                          <button onClick={() => onNegar(p.id)} style={{ ...btnPeqVazadoS(T.erroTexto), flex: 1 }}>Negar</button>
                         </div>
                       </div>
                     );
@@ -583,10 +696,10 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
                   <div style={pode("pedidos") ? { borderTop: `1px solid ${T.borda}`, marginTop: 12, paddingTop: 10 } : undefined}>
                     {outrasPendencias.map(i => (
                       <div key={i.nav} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0" }}>
-                        <span style={{ fontSize: 16 }}>{i.icon}</span>
                         <span style={{ flex: 1, fontSize: 12, color: T.texto }}>{i.l}</span>
-                        <span style={{ fontSize: 14, fontWeight: 900, color: i.v > 0 ? RED : T.texto3, minWidth: 22, textAlign: "right" }}>{i.v}</span>
-                        <button onClick={() => onNav(i.nav)} style={btnPeqS(i.v > 0 ? NAVY : "#9ca3af")}>Ver</button>
+                        {i.v > 0 && <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: ORANGE, flexShrink: 0 }} />}
+                        <span style={{ fontSize: 14, fontWeight: 700, color: i.v > 0 ? T.titulo : T.texto3, minWidth: 22, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{i.v}</span>
+                        <button onClick={() => onNav(i.nav)} style={btnPeqQuietoS}>Ver</button>
                       </div>
                     ))}
                   </div>
@@ -594,11 +707,11 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
               </div>
             </div>
 
-            {/* (3) Atividade recente */}
+            {/* (4) Atividade recente */}
             <div style={tituloSecaoS}>Atividade recente</div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
               <div style={cartaoS}>
-                <div style={{ fontWeight: 800, color: T.titulo, fontSize: 13, marginBottom: 8 }}>📄 Últimos RDOs</div>
+                <div style={{ fontFamily: DISPLAY_FONT, fontSize: 15, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, marginBottom: 12 }}>Últimos RDOs</div>
                 {/* Busca do RDO de um dia (todas as obras ou uma): tocar no RDO abre a prévia, sem sair do Painel */}
                 <div data-busca-rdo="1" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end", marginBottom: 8 }}>
                   <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: T.texto2, fontWeight: 700, flex: "1 1 150px", minWidth: 0 }}>
@@ -625,7 +738,7 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
                     </div>
                     {rdosBuscados.map(r => (
                       <button key={r.id} type="button" onClick={() => setRdoPrevia(r)} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textAlign: "left", background: T.superficie2, border: "none", borderRadius: 8, padding: "8px 10px", marginBottom: 6, cursor: "pointer" }}>
-                        <span style={{ background: GOLD, color: NAVY, borderRadius: 6, padding: "1px 7px", fontSize: 11, fontWeight: 800, whiteSpace: "nowrap" }}>nº {r.numero ?? "—"}</span>
+                        <span style={{ background: T.superficie, border: `1px solid ${T.borda2}`, color: T.titulo, borderRadius: 6, padding: "1px 7px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>nº {r.numero ?? "—"}</span>
                         <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: T.titulo, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nomeObra(r.obraId, r.obra)}</span>
                         <span style={{ fontSize: 11, color: T.texto2, whiteSpace: "nowrap" }}>{r.encarregado || ""}</span>
                       </button>
@@ -639,7 +752,7 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
                       <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                         {g.lista.map(r => (
                           <button key={r.id} type="button" title="Ver a prévia deste RDO" onClick={() => setRdoPrevia(r)} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: T.superficie2, border: "none", borderRadius: 8, padding: "4px 8px", cursor: "pointer" }}>
-                            <span style={{ background: GOLD, color: NAVY, borderRadius: 6, padding: "1px 7px", fontSize: 11, fontWeight: 800, whiteSpace: "nowrap" }}>nº {r.numero ?? "—"}</span>
+                            <span style={{ background: T.superficie, border: `1px solid ${T.borda2}`, color: T.titulo, borderRadius: 6, padding: "1px 7px", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>nº {r.numero ?? "—"}</span>
                             <span style={{ fontSize: 11, color: T.texto2, whiteSpace: "nowrap" }}>{r.data || "—"}</span>
                           </button>
                         ))}
@@ -648,7 +761,7 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
                   )))}
               </div>
               <div style={cartaoS}>
-                <div style={{ fontWeight: 800, color: T.titulo, fontSize: 13, marginBottom: 8 }}>📷 Últimas fotos</div>
+                <div style={{ fontFamily: DISPLAY_FONT, fontSize: 15, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, marginBottom: 12 }}>Últimas fotos</div>
                 {fotosRecentes.length === 0
                   ? <div style={{ fontSize: 12, color: T.texto3 }}>{textoVazio}</div>
                   : (
@@ -659,7 +772,7 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
                           <div key={f.id} onClick={clique("galeria").onClick} style={{ width: 96, cursor: clique("galeria").cursor }}>
                             {src
                               ? <img src={src} alt={f.legenda || ""} style={{ width: 96, height: 96, objectFit: "cover", borderRadius: 8, background: T.superficie2, display: "block" }} />
-                              : <div style={{ width: 96, height: 96, borderRadius: 8, background: T.superficie2, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28 }}>📷</div>}
+                              : <div style={{ width: 96, height: 96, borderRadius: 8, background: T.superficie2, border: `1px solid ${T.borda}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10.5, color: T.texto3, fontWeight: 600 }}>sem imagem</div>}
                             <div style={{ fontSize: 10, color: T.titulo, fontWeight: 600, marginTop: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.obraNome || nomeObra(f.obraId)}</div>
                             <div style={{ fontSize: 10, color: T.texto2 }}>{f.data || "—"}</div>
                           </div>
@@ -699,43 +812,57 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
         {/* Saudação */}
         <div style={{ background: T.superficie, borderRadius: 14, padding: "12px 14px", marginBottom: 12, boxShadow: T.sombra }}>
           <div style={{ fontSize: 12, color: T.texto2 }}>Painel do Gestor</div>
-          <div style={{ fontSize: 18, fontWeight: 800, color: T.titulo }}>{usuario?.nome || "Gestor"}</div>
+          <div style={{ fontSize: 18, fontWeight: 800, color: T.titulo, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>{usuario?.nome || "Gestor"}<span style={{ display: "inline-flex", margin: "-9px -6px" }}><BotaoTutorial claro grande /></span></div>
           <div style={{ fontSize: 11, color: T.texto2, marginTop: 2 }}>{new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</div>
         </div>
 
-        {/* Stats rápidas — CLICÁVEIS */}
+        {/* Indicadores — o número é tinta; cor só quando há algo a fazer (filete + ponto) */}
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-          {pode("obras") && <div onClick={() => onNav("obras")} style={{ flex: 1, background: BLUE, borderRadius: 12, padding: "10px 6px", textAlign: "center", cursor: "pointer", boxShadow: `0 3px 10px ${BLUE}40` }}>
-            <div style={{ fontSize: 22, fontWeight: 900, color: "#fff" }}>{obras.filter(o => o.status === "Ativa").length}</div>
-            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.85)" }}>🏗️ Obras</div>
-          </div>}
-          {pode("equipe") && <div onClick={() => onNav("equipe")} style={{ flex: 1, background: ORANGE, borderRadius: 12, padding: "10px 6px", textAlign: "center", cursor: "pointer", boxShadow: `0 3px 10px ${ORANGE}40` }}>
-            <div style={{ fontSize: 22, fontWeight: 900, color: "#fff" }}>{trabalhadores.length}</div>
-            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.85)" }}>👥 Equipe</div>
-          </div>}
-          <div onClick={() => onNav("alertas")} style={{ flex: 1, background: totalPendencias > 0 ? RED : GREEN, borderRadius: 12, padding: "10px 6px", textAlign: "center", cursor: "pointer", boxShadow: `0 3px 10px ${totalPendencias > 0 ? RED + "40" : GREEN + "40"}` }}>
-            <div style={{ fontSize: 22, fontWeight: 900, color: "#fff" }}>{totalPendencias}</div>
-            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.85)" }}>🚨 Pendências</div>
-          </div>
-        </div>
-
-        {/* Atalhos rápidos (4 mais usados) */}
-        <div style={{ fontSize: 11, color: T.texto2, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8, fontWeight: 700 }}>⚡ Acesso Rápido</div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 18 }}>
           {[
-            { icon: "📄", l: "RDO ABNT",       nav: "rdo",           c: GOLD },
-            { icon: "💰", l: "Folha de Pagamento", nav: "folha_quinzenal", c: "#15803d" },
-            { icon: "📋", l: "Cadastrar Ficha", nav: "ficha",         c: ORANGE },
-            { icon: "🚨", l: "Alertas",         nav: "alertas",       c: totalAlertas > 0 ? RED : "#9ca3af", badge: totalAlertas },
-          ].filter(b => pode(b.nav)).map(b => (
-            <button key={b.nav} onClick={() => onNav(b.nav)} style={{ background: b.c, color: "#fff", border: "none", borderRadius: 14, padding: "16px 8px", cursor: "pointer", textAlign: "center", boxShadow: `0 4px 14px ${b.c}55`, position: "relative" }}>
-              <div style={{ fontSize: 32 }}>{b.icon}</div>
-              <div style={{ fontSize: 13, fontWeight: 800, marginTop: 4 }}>{b.l}</div>
-              {/* Contador branco fixo: fica sobre o botão colorido (não sobre a superfície), então não segue o tema */}
-              {b.badge > 0 && <div style={{ position: "absolute", top: 6, right: 8, background: "#fff", color: RED, borderRadius: 10, padding: "1px 7px", fontSize: 11, fontWeight: 800 }}>{b.badge}</div>}
+            { v: obras.filter(o => o.status === "Ativa").length, l: "Obras ativas", nav: "obras" },
+            { v: trabalhadores.length, l: "Trabalhadores", nav: "equipe" },
+            { v: totalPendencias, l: "Pendências", nav: "alertas", estado: totalPendencias > 0 },
+          ].filter(i => pode(i.nav)).map(i => (
+            <button key={i.l} type="button" onClick={() => onNav(i.nav)} style={{
+              flex: 1, position: "relative", overflow: "hidden", textAlign: "left", font: "inherit",
+              background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 12,
+              padding: "11px 12px 11px 13px", cursor: "pointer", boxShadow: T.sombra,
+            }}>
+              {i.estado && <span aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, background: RED }} />}
+              <span style={{ display: "block", fontFamily: DISPLAY_FONT, fontSize: 23, fontWeight: 800, letterSpacing: "-0.02em", color: T.titulo, lineHeight: 1.05, fontVariantNumeric: "tabular-nums" }}>{i.v}</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10.5, color: T.texto2, fontWeight: 600, marginTop: 3 }}>
+                {i.estado && <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: "50%", background: RED, flexShrink: 0 }} />}
+                {i.l}
+              </span>
             </button>
           ))}
         </div>
+
+        {/* Acesso rápido: quatro telas do dia a dia. Só o RDO leva o acento — ele é
+            o que a equipe abre todo fim de tarde; os outros três ficam quietos. */}
+        <div style={{ fontSize: 10.5, color: T.texto3, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 8, fontWeight: 700 }}>Acesso rápido</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 18 }}>
+          {[
+            { l: "RDO ABNT",           nav: "rdo", principal: true },
+            { l: "Folha de pagamento", nav: "folha_quinzenal" },
+            { l: "Cadastrar ficha",    nav: "ficha" },
+            { l: "Alertas",            nav: "alertas", badge: totalAlertas },
+          ].filter(b => pode(b.nav)).map(b => (
+            <button key={b.nav} onClick={() => onNav(b.nav)} style={{
+              position: "relative", background: b.principal ? T.acentoFundo : T.superficie,
+              color: T.titulo, border: `1px solid ${b.principal ? T.acentoBorda : T.borda}`,
+              borderRadius: 14, padding: "15px 12px", cursor: "pointer", textAlign: "left",
+              boxShadow: T.sombra, fontFamily: "inherit",
+            }}>
+              <Icone nome={iconeDaTela(b.nav)} tamanho={22} cor={b.principal ? T.acento : T.texto2} />
+              <div style={{ fontSize: 13, fontWeight: 700, marginTop: 8, color: T.titulo, lineHeight: 1.25 }}>{b.l}</div>
+              {b.badge > 0 && <div style={{ position: "absolute", top: 10, right: 10, background: T.erroFundo, border: `1px solid ${T.erroBorda}`, color: T.erroTexto, borderRadius: 10, padding: "1px 7px", fontSize: 11, fontWeight: 700 }}>{b.badge}</div>}
+            </button>
+          ))}
+        </div>
+
+        {/* Mesmas leituras do escritório, empilhadas: presença, diário e material */}
+        {leituras("1fr")}
 
         {/* TABELA RESUMO DA EQUIPE — padrão elite */}
         {pode("equipe") && <TabelaResumoEquipe obras={obras} trabalhadores={trabalhadores} historico={historico} onNav={onNav} />}
@@ -748,14 +875,13 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
           margin: "18px 0 10px",
           padding: "0 4px",
         }}>
-          <div style={{ fontSize: 18 }}>📂</div>
           <div style={{
             fontSize: 12,
             color: T.titulo,
             textTransform: "uppercase",
             letterSpacing: 1.5,
             fontWeight: 800,
-          }}>Todas as Funções</div>
+          }}>Todas as funções</div>
           <div style={{
             flex: 1,
             height: 1,
@@ -773,9 +899,8 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
         {pendentes > 0 && pode("pedidos") && (
           <div style={{ marginTop: 18 }}>
             <div style={{ fontWeight: 700, color: T.titulo, marginBottom: 10, fontSize: 14, display: "flex", alignItems: "center", gap: 8 }}>
-              📦 Pedidos Aguardando Aprovação
-              <span style={{ background: RED, color: "#fff", borderRadius: 10, padding: "2px 8px", fontSize: 11, fontWeight: 800 }}>{pendentes}</span>
-              <span style={{ marginLeft: "auto", fontSize: 10, color: T.texto2, fontStyle: "italic" }}>👆 toque pra ver</span>
+              Pedidos aguardando aprovação
+              <span style={{ background: T.avisoFundo, border: `1px solid ${T.avisoBorda}`, color: T.avisoTexto, borderRadius: 10, padding: "1px 8px", fontSize: 11, fontWeight: 700 }}>{pendentes}</span>
             </div>
             {pedidos.filter(p => p.status === "Aguardando").slice(0, 3).map(p => {
               const itens = p.itens || [{ material: p.material, qtd: p.qtd }];
@@ -784,20 +909,20 @@ export function TelaPainelGestor({ obras, trabalhadores, pedidos, equips, histor
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 700, color: T.titulo, fontSize: 13 }}>{p.obra}</div>
-                      <div style={{ fontSize: 10, color: T.texto2 }}>👷 {p.enc} • {p.data} • <b style={{ color: T.titulo }}>{itens.length} {itens.length === 1 ? "item" : "itens"}</b></div>
+                      <div style={{ fontSize: 10.5, color: T.texto3, marginTop: 2 }}>{[p.enc, p.data].filter(Boolean).join(" · ")} · <b style={{ color: T.texto2 }}>{itens.length} {itens.length === 1 ? "item" : "itens"}</b></div>
                       <div style={{ marginTop: 6, background: T.superficie2, borderRadius: 6, padding: "6px 8px" }}>
                         {itens.slice(0, 3).map((it, i) => (
                           <div key={i} style={{ fontSize: 11, color: T.texto }}>• <b>{it.material}</b> — <span style={{ color: GREEN, fontWeight: 700 }}>{it.qtd}</span></div>
                         ))}
                         {itens.length > 3 && <div style={{ fontSize: 10, color: T.texto2, marginTop: 2 }}>+ {itens.length - 3} item(ns)...</div>}
                       </div>
-                      {p.obsGeral && <div style={{ fontSize: 10, color: T.texto2, fontStyle: "italic", marginTop: 4 }}>📝 {p.obsGeral}</div>}
+                      {p.obsGeral && <div style={{ fontSize: 10.5, color: T.texto2, fontStyle: "italic", marginTop: 5 }}>{p.obsGeral}</div>}
                     </div>
                     <span style={{ color: T.desabilitado, fontSize: 16 }}>›</span>
                   </div>
                   <div style={{ display: "flex", gap: 6 }} onClick={e => e.stopPropagation()}>
-                    <button onClick={() => onNegar(p.id)} style={{ flex: 1, padding: 8, borderRadius: 8, border: "none", background: RED, color: "#fff", fontWeight: 800, cursor: "pointer", fontSize: 11 }}>✕ NEGAR</button>
-                    <button onClick={() => abrirAprovacao(p)} style={{ flex: 2, padding: 8, borderRadius: 8, border: "none", background: GREEN, color: "#fff", fontWeight: 800, cursor: "pointer", fontSize: 11 }}>✓ APROVAR</button>
+                    <button onClick={() => onNegar(p.id)} style={{ flex: 1, padding: 9, borderRadius: 8, border: `1px solid ${T.erroBorda}`, background: "transparent", color: T.erroTexto, fontWeight: 700, cursor: "pointer", fontSize: 12, fontFamily: "inherit" }}>Negar</button>
+                    <button onClick={() => abrirAprovacao(p)} style={{ flex: 2, padding: 9, borderRadius: 8, border: "none", background: ACAO, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 12, fontFamily: "inherit" }}>Aprovar</button>
                   </div>
                 </div>
               );
@@ -823,134 +948,81 @@ export function CategoriaCard({ categoria, onNav }) {
   const [aberto, setAberto] = useState(false);
   const totalBadges = categoria.itens.reduce((s, i) => s + (i.badge || 0), 0);
 
-  // Separa emoji do título para destacar visualmente
-  const tituloPartes = categoria.titulo.match(/^(\S+)\s+(.+)$/);
-  const emoji = tituloPartes ? tituloPartes[1] : "";
-  const nomeCategoria = tituloPartes ? tituloPartes[2] : categoria.titulo;
-
-  // Converte hex para rgba (para gradiente sutil de fundo)
-  const corRGBA = (hex, a) => {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    return `rgba(${r},${g},${b},${a})`;
-  };
-
+  /* Grupo não é estado: não leva cor própria. O que muda ao abrir é a elevação e
+     a borda, e o único acento do cartão é o item em destaque. Antes cada grupo
+     tinha o seu gradiente, e cinco cores no mesmo menu não diziam nada. */
   return (
     <div style={{
       background: T.superficie,
       borderRadius: 14,
       marginBottom: 10,
       overflow: "hidden",
-      boxShadow: aberto ? `0 4px 20px ${corRGBA(categoria.cor, 0.18)}` : T.sombra,
-      transition: "all 0.25s ease",
-      border: aberto ? `1.5px solid ${corRGBA(categoria.cor, 0.3)}` : "1.5px solid transparent",
+      border: `1px solid ${aberto ? T.borda2 : T.borda}`,
+      boxShadow: T.sombra,
+      transition: "border-color .2s",
     }}>
-      <button onClick={() => setAberto(!aberto)} style={{
+      <button onClick={() => setAberto(!aberto)} aria-expanded={aberto} style={{
         width: "100%",
-        padding: "14px 16px",
+        padding: "13px 14px",
         border: "none",
-        background: aberto
-          ? `linear-gradient(90deg, ${corRGBA(categoria.cor, 0.08)} 0%, transparent 100%)`
-          : T.superficie,
+        background: aberto ? T.superficie2 : T.superficie,
         cursor: "pointer",
         display: "flex",
         alignItems: "center",
         textAlign: "left",
-        borderBottom: aberto ? `1px solid ${corRGBA(categoria.cor, 0.15)}` : "none",
-        transition: "background 0.25s ease",
+        borderBottom: aberto ? `1px solid ${T.borda}` : "none",
+        fontFamily: "inherit",
+        transition: "background .2s",
       }}>
-        {/* Ícone grande com fundo colorido */}
         <div style={{
-          width: 44,
-          height: 44,
-          borderRadius: 12,
-          background: `linear-gradient(135deg, ${categoria.cor} 0%, ${corRGBA(categoria.cor, 0.7)} 100%)`,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: 22,
-          marginRight: 12,
-          flexShrink: 0,
-          boxShadow: `0 3px 10px ${corRGBA(categoria.cor, 0.35)}`,
+          width: 40, height: 40, borderRadius: 11,
+          background: T.superficie2, border: `1px solid ${T.borda}`,
+          display: "flex", alignItems: "center", justifyContent: "center",
+          marginRight: 12, flexShrink: 0, color: T.texto2,
         }}>
-          {emoji}
+          <Icone nome={iconeDaTela(categoria.itens[0]?.nav)} tamanho={20} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 800, color: T.titulo, fontSize: 15, display: "flex", alignItems: "center", gap: 8 }}>
-            {nomeCategoria}
+          <div style={{ fontFamily: DISPLAY_FONT, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, fontSize: 15, display: "flex", alignItems: "center", gap: 8 }}>
+            {categoria.titulo}
             {totalBadges > 0 && (
-              <span style={{
-                background: RED,
-                color: "#fff",
-                borderRadius: 10,
-                padding: "2px 8px",
-                fontSize: 10,
-                fontWeight: 800,
-                boxShadow: `0 2px 6px ${RED}50`,
-              }}>{totalBadges}</span>
+              <span style={{ background: T.avisoFundo, border: `1px solid ${T.avisoBorda}`, color: T.avisoTexto, borderRadius: 10, padding: "1px 8px", fontSize: 10.5, fontWeight: 700 }}>{totalBadges}</span>
             )}
           </div>
-          <div style={{ fontSize: 11, color: T.texto2, marginTop: 2 }}>
-            {categoria.desc} <span style={{ color: categoria.cor, fontWeight: 700 }}>• {categoria.itens.length} opções</span>
+          <div style={{ fontSize: 11.5, color: T.texto2, marginTop: 2 }}>
+            {categoria.desc} <span style={{ color: T.texto3 }}>· {categoria.itens.length} telas</span>
           </div>
         </div>
-        <span style={{
-          color: categoria.cor,
-          fontSize: 22,
-          fontWeight: 700,
-          transition: "transform 0.25s ease",
-          transform: aberto ? "rotate(90deg)" : "rotate(0)",
-          marginLeft: 4,
-        }}>›</span>
+        <span aria-hidden="true" style={{
+          color: T.texto3, display: "inline-flex", marginLeft: 4,
+          transition: "transform .2s", transform: aberto ? "rotate(90deg)" : "rotate(0)",
+        }}><Icone nome="chevron-right" tamanho={18} /></span>
       </button>
       {aberto && (
-        <div style={{
-          padding: 12,
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: 8,
-          background: corRGBA(categoria.cor, 0.03),
-        }}>
+        <div style={{ padding: 12, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, background: T.fundo }}>
           {categoria.itens.map(b => (
             <button
-              key={b.nav}
+              key={b.nav + b.l}
               onClick={() => onNav(b.nav)}
               style={{
-                background: b.c,
-                color: "#fff",
-                border: "none",
+                background: b.destaque ? T.acentoFundo : T.superficie,
+                color: T.titulo,
+                border: `1px solid ${b.destaque ? T.acentoBorda : T.borda}`,
                 borderRadius: 10,
-                padding: "14px 8px",
+                padding: "12px 12px",
                 cursor: "pointer",
-                textAlign: "center",
-                boxShadow: `0 3px 10px ${b.c}40`,
+                textAlign: "left",
                 position: "relative",
                 gridColumn: b.destaque ? "span 2" : "span 1",
-                transition: "transform 0.15s ease, box-shadow 0.15s ease",
-                minHeight: 76,
+                minHeight: 72,
+                fontFamily: "inherit",
               }}
-              onMouseDown={e => e.currentTarget.style.transform = "scale(0.97)"}
-              onMouseUp={e => e.currentTarget.style.transform = "scale(1)"}
-              onMouseLeave={e => e.currentTarget.style.transform = "scale(1)"}
-              onTouchStart={e => e.currentTarget.style.transform = "scale(0.97)"}
-              onTouchEnd={e => e.currentTarget.style.transform = "scale(1)"}
             >
-              <div style={{ fontSize: b.destaque ? 30 : 24 }}>{b.icon}</div>
-              <div style={{ fontSize: b.destaque ? 13 : 12, fontWeight: 700, marginTop: 4 }}>{b.l}</div>
+              <Icone nome={iconeDaTela(b.nav)} tamanho={b.destaque ? 22 : 19}
+                cor={b.destaque ? T.acento : b.perigo ? T.erroTexto : T.texto2} />
+              <div style={{ fontSize: b.destaque ? 13.5 : 12.5, fontWeight: 700, marginTop: 7, lineHeight: 1.25, color: b.perigo ? T.erroTexto : T.titulo }}>{b.l}</div>
               {b.badge > 0 && (
-                <div style={{
-                  position: "absolute",
-                  top: 6,
-                  right: 8,
-                  background: "#fff", // contador branco fixo: fica sobre o botão colorido, não sobre a superfície
-                  color: RED,
-                  borderRadius: 10,
-                  padding: "2px 7px",
-                  fontSize: 10,
-                  fontWeight: 800,
-                  boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
-                }}>{b.badge}</div>
+                <div style={{ position: "absolute", top: 8, right: 9, background: T.avisoFundo, border: `1px solid ${T.avisoBorda}`, color: T.avisoTexto, borderRadius: 10, padding: "1px 7px", fontSize: 10.5, fontWeight: 700 }}>{b.badge}</div>
               )}
             </button>
           ))}
@@ -972,7 +1044,7 @@ export function TelaRelatorio({ obras, trabalhadores, pedidos, presencasHoje, em
   const pedidosObra = pedidos.filter(p => mesmoId(p.obraId, obraId));
   const hoje = new Date().toLocaleDateString("pt-BR");
 
-  const presentes = trab.filter(t => presencasHoje[t.id] === "Presente").length;
+  const presentes = trab.filter(t => veioTrabalhar(presencasHoje[t.id])).length;
   const faltas    = trab.filter(t => presencasHoje[t.id] === "Falta").length;
 
   return (
@@ -986,15 +1058,15 @@ export function TelaRelatorio({ obras, trabalhadores, pedidos, presencasHoje, em
         <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
           <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 10, fontSize: 14 }}>👷 Mão de Obra</div>
           <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-            <div style={{ flex: 1, textAlign: "center", background: T.sucessoFundo, borderRadius: 10, padding: "8px 4px" }}><div style={{ fontSize: 18, fontWeight: 900, color: GREEN }}>{presentes}</div><div style={{ fontSize: 10, color: T.texto2 }}>Presentes</div></div>
-            <div style={{ flex: 1, textAlign: "center", background: T.erroFundo, borderRadius: 10, padding: "8px 4px" }}><div style={{ fontSize: 18, fontWeight: 900, color: RED }}>{faltas}</div><div style={{ fontSize: 10, color: T.texto2 }}>Faltas</div></div>
-            <div style={{ flex: 1, textAlign: "center", background: T.avisoFundo, borderRadius: 10, padding: "8px 4px" }}><div style={{ fontSize: 18, fontWeight: 900, color: ORANGE }}>{trab.length - presentes - faltas}</div><div style={{ fontSize: 10, color: T.texto2 }}>Atestados</div></div>
+            <div style={{ flex: 1, textAlign: "center", background: T.sucessoFundo, borderRadius: 10, padding: "8px 4px" }}><div style={{ fontSize: 18, fontWeight: 800, color: GREEN }}>{presentes}</div><div style={{ fontSize: 10, color: T.texto2 }}>Presentes</div></div>
+            <div style={{ flex: 1, textAlign: "center", background: T.erroFundo, borderRadius: 10, padding: "8px 4px" }}><div style={{ fontSize: 18, fontWeight: 800, color: RED }}>{faltas}</div><div style={{ fontSize: 10, color: T.texto2 }}>Faltas</div></div>
+            <div style={{ flex: 1, textAlign: "center", background: T.avisoFundo, borderRadius: 10, padding: "8px 4px" }}><div style={{ fontSize: 18, fontWeight: 800, color: ORANGE }}>{trab.length - presentes - faltas}</div><div style={{ fontSize: 10, color: T.texto2 }}>Atestados</div></div>
           </div>
           {trab.map((t, i, arr) => (
             <div key={t.id} style={{ display: "flex", alignItems: "center", paddingBottom: 6, marginBottom: 6, borderBottom: i < arr.length - 1 ? `1px solid ${T.borda}` : "none" }}>
-              <span style={{ fontSize: 14, marginRight: 8 }}>{presencasHoje[t.id] === "Presente" ? "✅" : presencasHoje[t.id] === "Falta" ? "❌" : "📋"}</span>
+              <span style={{ fontSize: 14, marginRight: 8 }}>{veioTrabalhar(presencasHoje[t.id]) ? "✅" : presencasHoje[t.id] === "Falta" ? "❌" : "📋"}</span>
               <span style={{ flex: 1, fontSize: 13, color: T.titulo }}>{t.nome} — {t.cargo}</span>
-              <Badge label={presencasHoje[t.id] || "—"} color={STATUS_COLOR[presencasHoje[t.id]] || "#888"} small />
+              <Badge label={presencasHoje[t.id] || "—"} color={STATUS_COLOR[presencasHoje[t.id]] || "#767b81"} small />
             </div>
           ))}
           {trab.length === 0 && <div style={{ color: T.texto3, fontSize: 13 }}>Sem trabalhadores.</div>}
@@ -1032,7 +1104,7 @@ export function TelaRelatorio({ obras, trabalhadores, pedidos, presencasHoje, em
           </div>
         </div>
 
-        <Btn label="📤 Exportar Relatório PDF" color={NAVY} onClick={async () => {
+        <Btn label="Exportar Relatório PDF" color={NAVY} onClick={async () => {
           // Modelo migrado para o padrão do núcleo (esta tela não está no menu; mantido sem captura).
           const emp = await empresaDoDocumento(empresa);
           const linhasTrab = trab.length
@@ -1082,13 +1154,16 @@ export function TelaDashboard({ obras, trabalhadores, pedidos, historico, onBack
   const [obraId, setObraId] = useState("todas");
   const dias = ultimosDias(7);
   const trabFiltro = obraId === "todas" ? trabalhadores : trabalhadores.filter(t => mesmoId(t.obraId, obraId));
+  // Folha estimada do mês corrente (cartão no fim da tela): cada forma de cálculo tem a sua conta
+  const uteisDoMes = useMemo(() => { const h = new Date(); return diasUteisDoMes(h.getFullYear(), h.getMonth()); }, []);
+  const folhaMes = useMemo(() => folhaEstimadaMes(trabFiltro, uteisDoMes), [trabFiltro, uteisDoMes]);
 
   const dadosPresenca = dias.map(d => {
     const pres = historico[d] || {};
     let p = 0, f = 0, a = 0;
     trabFiltro.forEach(t => {
       const s = pres[t.id];
-      if (s === "Presente") p++;
+      if (veioTrabalhar(s)) p++;
       else if (s === "Falta") f++;
       else if (s === "Atestado") a++;
     });
@@ -1097,9 +1172,9 @@ export function TelaDashboard({ obras, trabalhadores, pedidos, historico, onBack
 
   const totalPedidos = obraId === "todas" ? pedidos : pedidos.filter(p => mesmoId(p.obraId, obraId));
   const dadosPedidos = [
-    { name: "Aprovados",  value: totalPedidos.filter(p => p.status === "Aprovado").length,  color: GREEN },
-    { name: "Aguardando", value: totalPedidos.filter(p => p.status === "Aguardando").length, color: ORANGE },
-    { name: "Negados",    value: totalPedidos.filter(p => p.status === "Negado").length,    color: RED },
+    { name: "Aprovados",  value: totalPedidos.filter(p => p.status === "Aprovado").length,   color: paleta.serie.bom },
+    { name: "Aguardando", value: totalPedidos.filter(p => p.status === "Aguardando").length, color: paleta.serie.atencao },
+    { name: "Negados",    value: totalPedidos.filter(p => p.status === "Negado").length,     color: paleta.serie.critico },
   ].filter(x => x.value > 0);
 
   const cargosCount = {};
@@ -1115,56 +1190,62 @@ export function TelaDashboard({ obras, trabalhadores, pedidos, historico, onBack
           {obras.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
         </select>
 
-        <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-          <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 10, fontSize: 14 }}>📊 Presenças (últimos 7 dias)</div>
-          <ResponsiveContainer width="100%" height={180}>
-            <BarChart data={dadosPresenca}>
-              <CartesianGrid strokeDasharray="3 3" stroke={paleta.grade} />
-              <XAxis dataKey="dia" tick={{ fontSize: 10, fill: paleta.texto2 }} stroke={paleta.texto2} />
-              <YAxis tick={{ fontSize: 10, fill: paleta.texto2 }} stroke={paleta.texto2} />
-              <Tooltip contentStyle={{ background: paleta.superficie, border: `1px solid ${paleta.borda}`, color: paleta.texto }} />
-              <Bar dataKey="Presentes" fill={GREEN} />
-              <Bar dataKey="Faltas" fill={RED} />
-              <Bar dataKey="Atestados" fill={ORANGE} />
+        <CartaoGrafico titulo="Presenças" sub="Últimos 7 dias">
+          <LegendaSeries itens={[
+            { cor: paleta.serie.bom, rotulo: "Presentes" },
+            { cor: paleta.serie.critico, rotulo: "Faltas" },
+            { cor: paleta.serie.atencao, rotulo: "Atestados" },
+          ]} />
+          <ResponsiveContainer width="100%" height={190}>
+            <BarChart data={dadosPresenca} margin={{ top: 4, right: 4, bottom: 0, left: -18 }} barGap={2} barCategoryGap="28%">
+              {/* grade recessiva: só as horizontais, sem eixo desenhado */}
+              <CartesianGrid vertical={false} stroke={paleta.grade} />
+              <XAxis dataKey="dia" tick={{ fontSize: 11, fill: paleta.texto2 }} axisLine={false} tickLine={false} dy={4} />
+              <YAxis tick={{ fontSize: 11, fill: paleta.texto2 }} axisLine={false} tickLine={false} allowDecimals={false} width={34} />
+              <Tooltip {...dicaGrafico(paleta)} />
+              <Bar dataKey="Presentes"  fill={paleta.serie.bom}     maxBarSize={18} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="Faltas"     fill={paleta.serie.critico} maxBarSize={18} radius={[4, 4, 0, 0]} />
+              <Bar dataKey="Atestados"  fill={paleta.serie.atencao} maxBarSize={18} radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
-        </div>
+        </CartaoGrafico>
 
         {dadosPedidos.length > 0 && (
-          <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-            <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 10, fontSize: 14 }}>📦 Status dos Pedidos</div>
-            <ResponsiveContainer width="100%" height={180}>
-              <PieChart>
-                <Pie data={dadosPedidos} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={60} label={({ name, value }) => `${name}: ${value}`}>
-                  {dadosPedidos.map((d, i) => <Cell key={i} fill={d.color} />)}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+          <CartaoGrafico titulo="Pedidos de material" sub={`${totalPedidos.length} no total`}>
+            {/* Parte-do-todo com ≤ 6 partes: barra segmentada, não rosca — cada parte
+                tem nome, número e fatia escritos, então a cor nunca é o único sinal. */}
+            <BarraSegmentada partes={dadosPedidos} />
+          </CartaoGrafico>
         )}
 
         {dadosCargos.length > 0 && (
-          <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-            <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 10, fontSize: 14 }}>👥 Distribuição por Cargo</div>
-            <ResponsiveContainer width="100%" height={180}>
-              <BarChart data={dadosCargos} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" stroke={paleta.grade} />
-                <XAxis type="number" tick={{ fontSize: 10, fill: paleta.texto2 }} stroke={paleta.texto2} />
-                <YAxis dataKey="name" type="category" tick={{ fontSize: 10, fill: paleta.texto2 }} stroke={paleta.texto2} width={90} />
-                <Tooltip contentStyle={{ background: paleta.superficie, border: `1px solid ${paleta.borda}`, color: paleta.texto }} />
-                <Bar dataKey="qtd" fill={BLUE} />
+          <CartaoGrafico titulo="Distribuição por cargo" sub={`${trabFiltro.length} na equipe`}>
+            <ResponsiveContainer width="100%" height={Math.max(140, dadosCargos.length * 30)}>
+              <BarChart data={dadosCargos} layout="vertical" margin={{ top: 0, right: 28, bottom: 0, left: 0 }}>
+                <CartesianGrid horizontal={false} stroke={paleta.grade} />
+                <XAxis type="number" tick={{ fontSize: 11, fill: paleta.texto2 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                <YAxis dataKey="name" type="category" tick={{ fontSize: 11, fill: paleta.texto2 }} axisLine={false} tickLine={false} width={104} />
+                <Tooltip {...dicaGrafico(paleta)} />
+                {/* série única: verde da marca, sem legenda — o título já a nomeia */}
+                <Bar dataKey="qtd" fill={paleta.serie.bom} maxBarSize={16} radius={[0, 4, 4, 0]}>
+                  <LabelList dataKey="qtd" position="right" style={{ fontSize: 11, fontWeight: 700, fill: paleta.texto2 }} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
-          </div>
+          </CartaoGrafico>
         )}
 
-        <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-          <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 10, fontSize: 14 }}>💰 Folha Total (mês)</div>
-          <div style={{ fontSize: 28, fontWeight: 900, color: GREEN }}>
-            R$ {trabFiltro.reduce((s, t) => s + (parseFloat(t.salario) || 0), 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+        {/* Número-herói: tinta, não cor. Verde aqui não significaria nada —
+            é só o total, não um resultado bom ou ruim. */}
+        <CartaoGrafico titulo="Folha do mês" sub="Estimativa bruta">
+          <div style={{ fontFamily: DISPLAY_FONT, fontSize: 34, fontWeight: 800, letterSpacing: "-0.02em", color: T.titulo, fontVariantNumeric: "tabular-nums", lineHeight: 1.05 }}>
+            R$ {folhaMes.total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <div style={{ fontSize: 11, color: T.texto2, marginTop: 4 }}>Soma dos salários base de {trabFiltro.length} trabalhador(es)</div>
-        </div>
+          <div style={{ fontSize: 12, color: T.texto3, marginTop: 6 }}>
+            {folhaMes.comValor} trabalhador(es) · mensalista pelo salário fixo, diarista por diária × {uteisDoMes} dias úteis. Antes de vales, faltas e horas extras.
+            {folhaMes.semValor > 0 && ` ${folhaMes.semValor} fora da conta por não ter valor na ficha.`}
+          </div>
+        </CartaoGrafico>
       </div>
       <KMFooter />
     </div>
@@ -1221,13 +1302,11 @@ export function gerarAlertas({ obras, trabalhadores, equips, pedidos, historico,
   trabalhadores.forEach(t => {
     if (!t.asoValidade) return;
     try {
-      const validade = new Date(t.asoValidade);
-      const hoje = new Date();
-      const dias = Math.ceil((validade - hoje) / (1000 * 60 * 60 * 24));
+      const dias = diasAte(t.asoValidade);
       if (dias < 0) {
-        alertas.push({ id: `aso-${t.id}`, tipo: "ASO", icone: "🏥", titulo: `ASO de ${t.nome} VENCIDO`, detalhe: `Vencido há ${Math.abs(dias)} dia(s) • ${t.cargo}`, prio: "alta", color: RED, navegarPara: "aso", contextoId: t.id });
+        alertas.push({ id: `aso-${t.id}`, tipo: "ASO", icone: "🏥", titulo: `ASO de ${t.nome} VENCIDO`, detalhe: `Vencido há ${Math.abs(dias)} dia(s) • ${t.cargo}`, prio: "alta", color: RED, navegarPara: "exames", contextoId: t.id });
       } else if (dias <= 30) {
-        alertas.push({ id: `aso-${t.id}`, tipo: "ASO", icone: "🏥", titulo: `ASO de ${t.nome} vence em ${dias} dia(s)`, detalhe: `${t.cargo}`, prio: "media", color: ORANGE, navegarPara: "aso", contextoId: t.id });
+        alertas.push({ id: `aso-${t.id}`, tipo: "ASO", icone: "🏥", titulo: `ASO de ${t.nome} vence em ${dias} dia(s)`, detalhe: `${t.cargo}`, prio: "media", color: ORANGE, navegarPara: "exames", contextoId: t.id });
       }
     } catch (e) {}
   });
@@ -1235,7 +1314,7 @@ export function gerarAlertas({ obras, trabalhadores, equips, pedidos, historico,
   // 5) Trabalhadores Inaptos
   trabalhadores.filter(t => t.asoStatus === "Inapto").forEach(t => {
     const obra = obras.find(o => mesmoId(o.id, t.obraId));
-    alertas.push({ id: `inapto-${t.id}`, tipo: "ASO", icone: "❌", titulo: `${t.nome} está INAPTO`, detalhe: `${t.cargo} • ${obra?.nome || ""}`, prio: "alta", color: RED, navegarPara: "aso", contextoId: t.id });
+    alertas.push({ id: `inapto-${t.id}`, tipo: "ASO", icone: "❌", titulo: `${t.nome} está INAPTO`, detalhe: `${t.cargo} • ${obra?.nome || ""}`, prio: "alta", color: RED, navegarPara: "exames", contextoId: t.id });
   });
 
   // 6) Obras sem trabalhadores
@@ -1251,15 +1330,13 @@ export function gerarAlertas({ obras, trabalhadores, equips, pedidos, historico,
   }
 
   // 8) Manutenções atrasadas ou próximas
-  const agoraD = new Date();
   manutencoes.filter(m => !m.realizada).forEach(m => {
     try {
-      const d = new Date(m.proxData);
-      const dias = Math.ceil((d - agoraD) / (1000 * 60 * 60 * 24));
+      const dias = diasAte(m.proxData);
       if (dias < 0) {
-        alertas.push({ id: `man-${m.id}`, tipo: "Manutenção", icone: "🔧", titulo: `Manutenção atrasada (${Math.abs(dias)}d)`, detalhe: m.tipo, prio: "alta", color: RED, navegarPara: "manutencoes", contextoId: m.id });
+        alertas.push({ id: `man-${m.id}`, tipo: "Manutenção", icone: "🔧", titulo: `Manutenção atrasada (${Math.abs(dias)}d)`, detalhe: m.tipo, prio: "alta", color: RED, navegarPara: "manutencao", contextoId: m.id });
       } else if (dias <= 7) {
-        alertas.push({ id: `man-${m.id}`, tipo: "Manutenção", icone: "🔧", titulo: `Manutenção em ${dias}d`, detalhe: m.tipo, prio: "media", color: ORANGE, navegarPara: "manutencoes", contextoId: m.id });
+        alertas.push({ id: `man-${m.id}`, tipo: "Manutenção", icone: "🔧", titulo: `Manutenção em ${dias}d`, detalhe: m.tipo, prio: "media", color: ORANGE, navegarPara: "manutencao", contextoId: m.id });
       }
     } catch (e) {}
   });
@@ -1272,8 +1349,7 @@ export function gerarAlertas({ obras, trabalhadores, equips, pedidos, historico,
       if (e.progresso === 100) return;
       try {
         if (e.fim) {
-          const fim = new Date(e.fim);
-          const dias = Math.ceil((fim - agoraD) / (1000 * 60 * 60 * 24));
+          const dias = diasAte(e.fim);
           if (dias < 0 && e.progresso < 100) {
             alertas.push({ id: `cron-${e.id}`, tipo: "Cronograma", icone: "📅", titulo: `${e.nome} atrasada ${Math.abs(dias)}d`, detalhe: `${obra.nome} • ${e.progresso || 0}% concluído`, prio: "alta", color: RED, navegarPara: "cronograma", contextoId: obraId });
           } else if (dias <= 7 && e.progresso < 80) {
@@ -1287,8 +1363,7 @@ export function gerarAlertas({ obras, trabalhadores, equips, pedidos, historico,
   // 10) Empréstimos de equipamento atrasados/vencendo
   (movEquip || []).filter(m => m.status === "Aprovado" && m.tipo === "emprestimo" && m.prazo).forEach(m => {
     try {
-      const fim = new Date(m.prazo);
-      const dias = Math.ceil((fim - agoraD) / (1000 * 60 * 60 * 24));
+      const dias = diasAte(m.prazo);
       if (dias < 0) {
         alertas.push({ id: `me-${m.id}`, tipo: "Empréstimo", icone: "🔧", titulo: `${m.itemNome} não devolvido`, detalhe: `Atrasado ${Math.abs(dias)}d • ${m.obraDestinoNome}`, prio: "alta", color: RED, navegarPara: "mov_equip", contextoId: m.id });
       } else if (dias <= 2) {
@@ -1311,7 +1386,7 @@ export function gerarAlertas({ obras, trabalhadores, equips, pedidos, historico,
       .filter(Boolean)
       .sort((a, b) => b - a)[0];
     if (!ultimaData) return;
-    const diasSemAbast = Math.floor((agoraD - ultimaData) / (1000 * 60 * 60 * 24));
+    const diasSemAbast = Math.floor((Date.now() - ultimaData) / (1000 * 60 * 60 * 24));
     if (diasSemAbast > 30) {
       alertas.push({ id: `comb-${ativo.id}`, tipo: "Combustível", icone: "⛽", titulo: `${ativo.nome} sem abastecer ${diasSemAbast}d`, detalhe: ativo.tipo, prio: "media", color: ORANGE, navegarPara: "frota", contextoId: ativo.id });
     }
@@ -1353,15 +1428,15 @@ export function TelaAlertas({ obras, trabalhadores, equips, pedidos, historico, 
             {/* KPIs CLICÁVEIS — funcionam como filtro */}
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
               <div onClick={() => setFiltro(filtro === "alta" ? "todas" : "alta")} style={{ flex: 1, background: filtro === "alta" ? RED : T.superficie, color: filtro === "alta" ? "#fff" : RED, border: `2px solid ${RED}`, borderRadius: 10, padding: "10px 6px", textAlign: "center", cursor: "pointer", transition: "all 0.2s" }}>
-                <div style={{ fontSize: 22, fontWeight: 900 }}>{altas}</div>
+                <div style={{ fontSize: 22, fontWeight: 800 }}>{altas}</div>
                 <div style={{ fontSize: 10, fontWeight: 700 }}>🔴 ALTA</div>
               </div>
               <div onClick={() => setFiltro(filtro === "media" ? "todas" : "media")} style={{ flex: 1, background: filtro === "media" ? ORANGE : T.superficie, color: filtro === "media" ? "#fff" : ORANGE, border: `2px solid ${ORANGE}`, borderRadius: 10, padding: "10px 6px", textAlign: "center", cursor: "pointer", transition: "all 0.2s" }}>
-                <div style={{ fontSize: 22, fontWeight: 900 }}>{medias}</div>
+                <div style={{ fontSize: 22, fontWeight: 800 }}>{medias}</div>
                 <div style={{ fontSize: 10, fontWeight: 700 }}>🟠 MÉDIA</div>
               </div>
-              <div onClick={() => setFiltro(filtro === "baixa" ? "todas" : "baixa")} style={{ flex: 1, background: filtro === "baixa" ? BLUE : T.superficie, color: filtro === "baixa" ? "#fff" : BLUE, border: `2px solid ${BLUE}`, borderRadius: 10, padding: "10px 6px", textAlign: "center", cursor: "pointer", transition: "all 0.2s" }}>
-                <div style={{ fontSize: 22, fontWeight: 900 }}>{baixas}</div>
+              <div onClick={() => setFiltro(filtro === "baixa" ? "todas" : "baixa")} style={{ flex: 1, background: filtro === "baixa" ? BLUE : T.superficie, color: filtro === "baixa" ? "#fff" : T.texto2, border: `2px solid ${BLUE}`, borderRadius: 10, padding: "10px 6px", textAlign: "center", cursor: "pointer", transition: "all 0.2s" }}>
+                <div style={{ fontSize: 22, fontWeight: 800 }}>{baixas}</div>
                 <div style={{ fontSize: 10, fontWeight: 700 }}>🔵 BAIXA</div>
               </div>
             </div>
@@ -1378,7 +1453,7 @@ export function TelaAlertas({ obras, trabalhadores, equips, pedidos, historico, 
                 <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 700, color: T.titulo, fontSize: 13 }}>{a.titulo}</div>
                   <div style={{ fontSize: 11, color: T.texto2, marginTop: 2 }}>{a.detalhe}</div>
-                  {a.navegarPara && <div style={{ fontSize: 9, color: BLUE, marginTop: 3, fontWeight: 700 }}>👆 Toque pra resolver →</div>}
+                  {a.navegarPara && <div style={{ fontSize: 9, color: T.acento, marginTop: 3, fontWeight: 700 }}>👆 Toque pra resolver →</div>}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <Badge label={a.tipo} color={a.color} small />
@@ -1405,6 +1480,7 @@ export function TelaAlertas({ obras, trabalhadores, equips, pedidos, historico, 
 ════════════════════════════════════ */
 
 export function TelaRelatorioConsolidado({ obras, trabalhadores, pedidos, historico, empresa, onBack }) {
+  const { paleta } = useTema();
   const [periodo, setPeriodo] = useState("semana");
   const [obraId, setObraId] = useState("todas");
 
@@ -1421,7 +1497,7 @@ export function TelaRelatorioConsolidado({ obras, trabalhadores, pedidos, histor
     const pres = historico[d] || {};
     trabFiltro.forEach(t => {
       const s = pres[t.id];
-      if (s === "Presente") totalP++;
+      if (veioTrabalhar(s)) totalP++;
       else if (s === "Falta") totalF++;
       else if (s === "Atestado") totalA++;
     });
@@ -1431,7 +1507,7 @@ export function TelaRelatorioConsolidado({ obras, trabalhadores, pedidos, histor
     let p = 0, f = 0, a = 0;
     dias.forEach(d => {
       const s = (historico[d] || {})[t.id];
-      if (s === "Presente") p++;
+      if (veioTrabalhar(s)) p++;
       else if (s === "Falta") f++;
       else if (s === "Atestado") a++;
     });
@@ -1481,7 +1557,7 @@ export function TelaRelatorioConsolidado({ obras, trabalhadores, pedidos, histor
       <style>
         ${KM_PDF_PAGE_CSS}
         ${KM_PDF_CSS}
-        .sub { display: block; font-size: 7pt; font-weight: 400; color: #5c6b73; margin-top: 1px; }
+        .sub { display: block; font-size: 7pt; font-weight: 400; color: #555b61; margin-top: 1px; }
       </style></head><body>
       ${gerarHeaderHTML({ tipo: "Relatório Consolidado", periodo: periodoTxt, subtitulo: "Frequência e pedidos de material", info_extra: nomeObra, empresa: emp })}
       <div class="sec">1. Resumo do período <small>${dias.length} dias corridos · ${trabFiltro.length} colaborador${trabFiltro.length === 1 ? "" : "es"}${semChamada ? ` (${semChamada} sem chamada)` : ""} · ${totalRegistros} chamada${totalRegistros === 1 ? "" : "s"} registrada${totalRegistros === 1 ? "" : "s"} · ${escHTML(nomeObra)}</small></div>
@@ -1524,51 +1600,71 @@ export function TelaRelatorioConsolidado({ obras, trabalhadores, pedidos, histor
           </select>
         </div>
 
-        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-          <div style={{ flex: 1, background: GREEN, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{totalP}</div>
-            <div style={{ fontSize: 10 }}>Presenças</div>
-          </div>
-          <div style={{ flex: 1, background: RED, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{totalF}</div>
-            <div style={{ fontSize: 10 }}>Faltas</div>
-          </div>
-          <div style={{ flex: 1, background: ORANGE, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{totalA}</div>
-            <div style={{ fontSize: 10 }}>Atestados</div>
-          </div>
-        </div>
-
-        <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-          <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 10, fontSize: 14 }}>🏆 Ranking de Frequência</div>
-          {ranking.length === 0 && <div style={{ color: T.texto3, fontSize: 13 }}>Sem dados.</div>}
-          {ranking.map((t, i) => (
-            <div key={t.id} style={{ display: "flex", alignItems: "center", padding: "8px 0", borderBottom: i < ranking.length - 1 ? `1px solid ${T.borda}` : "none" }}>
-              <div style={{ width: 28, height: 28, borderRadius: 14, background: i === 0 ? GOLD : i === 1 ? "#cbd5e1" : i === 2 ? "#e29361" : T.superficie2, color: i < 3 ? "#fff" : T.texto2, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 12, marginRight: 10 }}>{i + 1}</div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 13, color: T.titulo, fontWeight: 600 }}>{t.nome}</div>
-                <div style={{ fontSize: 10, color: T.texto2 }}>{t.cargo}</div>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: 16, fontWeight: 900, color: t.taxa == null ? T.texto3 : t.taxa >= 80 ? GREEN : t.taxa >= 50 ? ORANGE : RED }}>{t.taxa == null ? "—" : `${t.taxa}%`}</div>
-                <div style={{ fontSize: 9, color: T.texto2 }}>{t.taxa == null ? "sem chamada" : `${t.presentes}P / ${t.faltas}F`}</div>
+        <div style={{ display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
+          {[
+            { r: "Presenças", v: totalP, c: T.acento },
+            { r: "Faltas", v: totalF, c: totalF > 0 ? T.erroTexto : null },
+            { r: "Atestados", v: totalA, c: totalA > 0 ? T.avisoTexto : null },
+          ].map(k => (
+            <div key={k.r} style={{ position: "relative", flex: "1 1 120px", background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 12, padding: "12px 16px", boxShadow: T.sombra, overflow: "hidden" }}>
+              {k.c && <span aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, background: k.c }} />}
+              <div style={{ fontFamily: DISPLAY_FONT, fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em", color: T.titulo, lineHeight: 1.05, fontVariantNumeric: "tabular-nums" }}>{k.v}</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: T.texto2, fontWeight: 600, marginTop: 4 }}>
+                {k.c && <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: k.c, flexShrink: 0 }} />}
+                {k.r}
               </div>
             </div>
           ))}
         </div>
 
-        <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-          <div style={{ fontWeight: 800, color: T.titulo, fontSize: 14 }}>📦 Pedidos no Período</div>
-          <div style={{ fontSize: 11, color: T.texto2, marginBottom: 10 }}>Solicitações abertas nos {tituloPeriodo.toLowerCase()} · situação atual de cada uma</div>
-          <div style={{ display: "flex", gap: 6, fontSize: 12, color: T.texto2 }}>
-            <span style={{ background: T.infoFundo, padding: "4px 10px", borderRadius: 8, fontWeight: 700, color: T.titulo }}>Total: {pedidosFiltro.length}</span>
-            <span style={{ background: T.sucessoFundo, padding: "4px 10px", borderRadius: 8, fontWeight: 700, color: GREEN }}>✓ {pedidosFiltro.filter(p => p.status === "Aprovado").length}</span>
-            <span style={{ background: T.erroFundo, padding: "4px 10px", borderRadius: 8, fontWeight: 700, color: RED }}>✕ {pedidosFiltro.filter(p => p.status === "Negado").length}</span>
-            <span style={{ background: T.avisoFundo, padding: "4px 10px", borderRadius: 8, fontWeight: 700, color: ORANGE }}>⏳ {pedidosFiltro.filter(p => p.status === "Aguardando").length}</span>
-          </div>
-        </div>
+        <CartaoGrafico titulo="Ranking de frequência" sub="presenças ÷ dias com chamada">
+          <LegendaSeries itens={[
+            { rotulo: "80% ou mais", cor: paleta.serie.bom },
+            { rotulo: "50% a 79%", cor: paleta.serie.atencao },
+            { rotulo: "abaixo de 50%", cor: paleta.serie.critico },
+          ]} />
+          {ranking.length === 0 && <div style={{ color: T.texto3, fontSize: 13 }}>Sem dados no período.</div>}
+          {ranking.map((t, i) => {
+            const faixa = t.taxa == null ? paleta.serie.neutra : t.taxa >= 80 ? paleta.serie.bom : t.taxa >= 50 ? paleta.serie.atencao : paleta.serie.critico;
+            return (
+              <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 0", borderTop: i > 0 ? `1px solid ${T.borda}` : "none" }}>
+                <div style={{ width: 20, textAlign: "right", fontSize: 11.5, color: T.texto3, fontWeight: 700, fontVariantNumeric: "tabular-nums", flexShrink: 0 }}>{i + 1}</div>
+                <div style={{ flex: "1 1 160px", minWidth: 0 }}>
+                  <div style={{ fontSize: 13, color: T.titulo, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.nome}</div>
+                  <div style={{ fontSize: 11, color: T.texto3 }}>{t.cargo}</div>
+                </div>
+                <div style={{ flex: "2 1 140px", height: 10, background: T.superficie2, borderRadius: 5, overflow: "hidden" }}>
+                  <div style={{ width: (t.taxa || 0) + "%", height: "100%", background: faixa, borderRadius: "0 5px 5px 0" }} />
+                </div>
+                <div style={{ width: 92, textAlign: "right", flexShrink: 0 }}>
+                  <div style={{ fontSize: 14.5, fontWeight: 700, color: T.titulo, fontVariantNumeric: "tabular-nums" }}>{t.taxa == null ? "—" : `${t.taxa}%`}</div>
+                  <div style={{ fontSize: 10.5, color: T.texto3 }}>{t.taxa == null ? "sem chamada" : `${t.presentes}P · ${t.faltas}F`}</div>
+                </div>
+              </div>
+            );
+          })}
+        </CartaoGrafico>
 
-        <Btn label="📤 Exportar PDF" color={NAVY} onClick={exportar} />
+        <CartaoGrafico titulo="Pedidos no período" sub={`abertos nos ${tituloPeriodo.toLowerCase()}`}>
+          <div style={{ display: "flex", gap: 28, flexWrap: "wrap" }}>
+            {[
+              { r: "Total", v: pedidosFiltro.length, c: null },
+              { r: "Aprovados", v: pedidosFiltro.filter(p => p.status === "Aprovado").length, c: T.acento },
+              { r: "Aguardando", v: pedidosFiltro.filter(p => p.status === "Aguardando").length, c: T.avisoTexto },
+              { r: "Negados", v: pedidosFiltro.filter(p => p.status === "Negado").length, c: T.erroTexto },
+            ].map(k => (
+              <div key={k.r}>
+                <div style={{ fontFamily: DISPLAY_FONT, fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: T.titulo, lineHeight: 1.05, fontVariantNumeric: "tabular-nums" }}>{k.v}</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: T.texto2, fontWeight: 600, marginTop: 4 }}>
+                  {k.c && k.v > 0 && <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: k.c, flexShrink: 0 }} />}
+                  {k.r}
+                </div>
+              </div>
+            ))}
+          </div>
+        </CartaoGrafico>
+
+        <Btn label="Exportar PDF" color={ACAO} onClick={exportar} />
       </div>
       <KMFooter />
     </div>

@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { NAVY, GOLD, GREEN, RED, ORANGE, labelS, inputS, selS, T } from "../theme.js";
+import { ACAO, NAVY, GOLD, GREEN, RED, ORANGE, labelS, inputS, selS, T } from "../theme.js";
 import { KMHeader, KMFooter, EmptyState } from "../components/ui.jsx";
 import { TIPOS_AVISO, descreverPara, uidDe } from "../lib/avisosRegras.js";
 import { situacaoNotificacoes, ativarNotificacoes, desligarNotificacoes } from "../lib/avisos.js";
@@ -117,8 +117,8 @@ export function TelaAvisos({ usuario, usuarios = [], obras = [], avisos = [], ul
 
           {/* Escrever */}
           {!escrevendo ? (
-            <button onClick={() => { setEscrevendo(true); setResultado(""); }} style={{ ...btn(GOLD, NAVY), width: "100%", marginBottom: 12, padding: "12px 14px" }}>
-              {gestor ? "✏️ Novo aviso" : "✏️ Avisar o escritório"}
+            <button onClick={() => { setEscrevendo(true); setResultado(""); }} style={{ ...btn(ACAO, "#fff"), width: "100%", marginBottom: 12, padding: "12px 14px" }}>
+              {gestor ? "Novo aviso" : "Avisar o escritório"}
             </button>
           ) : (
             <div style={card}>

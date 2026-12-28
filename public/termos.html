@@ -7,24 +7,24 @@
     <meta name="description" content="Termos de uso do KMZERO Obras, sistema de gestão de obras da KM Consultoria, Alegre/ES." />
     <meta name="robots" content="noindex, follow" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#081a21" />
+    <meta name="theme-color" content="#121417" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       // Mesmo tema da vitrine (chave própria _kmzero_tema_site; escuro é o padrão)
       try {
         if (localStorage.getItem("_kmzero_tema_site") === "claro") {
           document.documentElement.setAttribute("data-tema", "claro");
-          var mtc = document.querySelector('meta[name="theme-color"]'); if (mtc) mtc.content = "#f7fbfc";
+          var mtc = document.querySelector('meta[name="theme-color"]'); if (mtc) mtc.content = "#f5f5f2";
         }
       } catch (e) {}
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
       /* Tokens --km-*: espelho de src/tema.css (só os usados aqui) */
-      :root { --km-fundo: #081a21; --km-superficie: #0f242c; --km-superficie2: #163039; --km-borda: rgba(255,255,255,0.10); --km-contorno: #3fc1d6; --km-titulo: #eaf3f5; --km-texto: #d5e1e5; --km-texto2: #9fb3bb; --km-texto3: #7f939b; --ouro: #ffb830; --navy: #052f3d; color-scheme: dark; }
-      [data-tema="claro"] { --km-fundo: #f7fbfc; --km-superficie: #ffffff; --km-superficie2: #eef4f6; --km-borda: #e0e9ed; --km-contorno: #052f3d; --km-titulo: #052f3d; --km-texto: #22343b; --km-texto2: #5c6b73; --km-texto3: #6f7d84; color-scheme: light; }
+      :root { --km-fundo: #121417; --km-superficie: #1b1b1b; --km-superficie2: #232528; --km-borda: rgba(255,255,255,0.10); --km-contorno: #00b159; --km-titulo: #f5f5f2; --km-texto: #e3e3df; --km-texto2: #a8adb2; --km-texto3: #8b9096; --ouro: #009246; --navy: #1b1b1b; color-scheme: dark; }
+      [data-tema="claro"] { --km-fundo: #f5f5f2; --km-superficie: #ffffff; --km-superficie2: #eeeeea; --km-borda: #e2e2de; --km-contorno: #006b33; --km-titulo: #1b1b1b; --km-texto: #2b2f33; --km-texto2: #555b61; --km-texto3: #6c7278; color-scheme: light; }
       * { box-sizing: border-box; }
       html { background: var(--km-fundo); }
       body { margin: 0; padding-top: 64px; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 16px; line-height: 1.65; color: var(--km-texto); background: var(--km-fundo); -webkit-font-smoothing: antialiased; }
@@ -35,7 +35,7 @@
       .wrap { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 16px; }
       .topo { position: fixed; top: 0; left: 0; right: 0; height: 64px; z-index: 50; background: var(--km-fundo); border-bottom: 1px solid var(--km-borda); }
       .topo .wrap { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-      .lockup { display: inline-flex; flex-direction: column; text-decoration: none; line-height: 1; padding: 10px 0; font-family: Barlow, Inter, sans-serif; }
+      .lockup { display: inline-flex; flex-direction: column; text-decoration: none; line-height: 1; padding: 10px 0; font-family: Montserrat, Inter, sans-serif; }
       .lockup b { font-weight: 800; font-size: 24px; letter-spacing: -.02em; color: var(--km-titulo); }
       .lockup b span { color: var(--ouro); }
       .lockup small { margin-top: 3px; font-family: Inter, sans-serif; font-size: 8px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--km-texto2); }
@@ -50,12 +50,12 @@
       [data-tema="claro"] #tema .sol { display: none; }
       main { padding: 48px 0 64px; }
       .rotulo { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--km-contorno); margin-bottom: 12px; }
-      h1 { font-family: Barlow, Inter, sans-serif; font-size: clamp(30px, 4vw, 44px); font-weight: 700; line-height: 1.1; color: var(--km-titulo); }
+      h1 { font-family: Montserrat, Inter, sans-serif; font-size: clamp(30px, 4vw, 44px); font-weight: 700; line-height: 1.1; color: var(--km-titulo); }
       .meta { margin-top: 10px; font-size: 14px; color: var(--km-texto3); }
       .doc { margin-top: 32px; background: var(--km-superficie); border: 1px solid var(--km-borda); border-radius: 16px; padding: 8px 22px; }
       .doc section { padding: 18px 0; border-top: 1px solid var(--km-borda); }
       .doc section:first-child { border-top: 0; }
-      .doc h2 { font-family: Barlow, Inter, sans-serif; font-size: 19px; font-weight: 700; color: var(--km-titulo); margin-bottom: 6px; }
+      .doc h2 { font-family: Montserrat, Inter, sans-serif; font-size: 19px; font-weight: 700; color: var(--km-titulo); margin-bottom: 6px; }
       .doc p { font-size: 15px; color: var(--km-texto); }
       .rodape { border-top: 1px solid var(--km-borda); padding: 20px 0; font-size: 13px; color: var(--km-texto2); }
       .rodape .wrap { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: center; }
@@ -138,7 +138,7 @@
         var h = document.documentElement, btn = document.getElementById("tema");
         function aplicar(t) {
           if (t === "claro") h.setAttribute("data-tema", "claro"); else h.removeAttribute("data-tema");
-          var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "claro" ? "#f7fbfc" : "#081a21";
+          var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "claro" ? "#f5f5f2" : "#121417";
           btn.setAttribute("aria-label", t === "claro" ? "Mudar para tema escuro" : "Mudar para tema claro");
         }
         aplicar(h.getAttribute("data-tema") === "claro" ? "claro" : "escuro");

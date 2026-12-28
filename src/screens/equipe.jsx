@@ -1,15 +1,19 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { fotoRasterDataURL } from "../lib/documentoSeguro.js";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend } from "recharts";
-import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T } from "../theme.js";
-import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm, precoAlim } from "../utils.js";
+import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T, ACAO, N, DISPLAY_FONT } from "../theme.js";
+import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm, precoAlim, nomeBusca } from "../utils.js";
 import { cloudRefs, enviarFotoNuvem, observarFotosNuvem, semUndefined, enviarDocNuvem, removerDocNuvem, observarColecaoNuvem, store } from "../lib/store.js";
 import { FILE_DB_VERSION, FILE_STORE_NAME, openFileDB, fileStore, lerArquivoComoBase64, formatarTamanhoBytes, iconePorTipoArquivo } from "../lib/fileStore.js";
 import { carregarScript, carregarPDFLibs, KM_PDF_PAGE_CSS, KM_PDF_CSS, gerarHeaderHTML, gerarFooterHTML, gerarAssinaturasHTML, fmtQtd, abrirOuBaixarHTML } from "../lib/pdf.js";
-import { reduzirImagem } from "../lib/imagem.js";
+import { useFotoDoFormulario, ROTULO_PREPARANDO } from "../lib/useFotoDoFormulario.js";
 import { DEFAULT_FORNECEDORES, DEFAULT_OBRAS, DEFAULT_TRABALHADORES, gerarDadosMes30Dias, DEFAULT_EQUIPS, CARGOS, detectarUnidade, CATALOGO_KM_FULL, CAT_KM_BUSCA, CAT_KM_CATEGORIAS, CAT_KM_SUBCATEGORIAS, MATERIAIS_BANCO_DETALHADO, MATERIAIS_BANCO, MATERIAIS, CATALOGO_FROTA, CATALOGO_FROTA_NOMES, CATALOGO_EQUIPAMENTOS, CATALOGO_EQUIPAMENTOS_NOMES, MATERIAL_INFO, EQUIP_COLOR, STATUS_COLOR, EMPRESA_TEMPLATE, DEFAULT_FUNC_ESCRITORIO, DEFAULT_ATIVOS, VALOR_HORA_CARGO } from "../data/catalogos.js";
-import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade, Tabela, useEscritorio } from "../components/ui.jsx";
+import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade, Tabela, useEscritorio, IconeLapis, IconeLixeira } from "../components/ui.jsx";
 import { normId, mesmoId } from "../lib/ids.js";
+import { numeroBR, valorDigitado, saldoDoVale, descontadoDoVale, valeSemData } from "../lib/folha.js";
+import { custoDoMes } from "../lib/custos.js";
+import { obraDeCasa } from "../lib/transferencias.js";
+import { dataIso, dataBr, dataCompleta, diasAte } from "../lib/datas.js";
 
 export function TabelaResumoEquipe({ obras, trabalhadores, historico, onNav }) {
   const [filtroObra, setFiltroObra] = useState("todas");
@@ -18,33 +22,24 @@ export function TabelaResumoEquipe({ obras, trabalhadores, historico, onNav }) {
   const hoje = new Date();
   const mes = hoje.getMonth();
   const ano = hoje.getFullYear();
-  const totalDias = new Date(ano, mes + 1, 0).getDate();
   const meses = ["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
 
   const calcularDiasMes = (t) => {
-    let pres = 0, falt = 0, atest = 0;
-    for (let d = 1; d <= totalDias; d++) {
-      const iso = `${ano}-${String(mes + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-      const s = (historico[iso] || {})[t.id];
-      if (s === "Presente") pres++;
-      else if (s === "Meia") pres += 0.5;
-      else if (s === "Falta") falt++;
-      else if (s === "Atestado") atest++;
-    }
-    const diasPagos = pres + atest;
-    const diaria = parseFloat(t.diaria) || 0;
-    return { pres, falt, atest, diasPagos, diaria, total: diaria * diasPagos };
+    // Mesma conta dos Custos (lib/custos.js): quem tem salário fixo saía como R$ 0,00
+    const c = custoDoMes(t, historico, ano, mes);
+    return { pres: c.presentes + c.meias * 0.5, falt: c.faltas, atest: c.atestados, diaria: numeroBR(t.diaria) || 0, total: c.total };
   };
 
-  const trabFiltro = filtroObra === "todas" ? trabalhadores : trabalhadores.filter(t => mesmoId(t.obraId, filtroObra));
-  const dados = trabFiltro.map(t => ({ ...t, _calc: calcularDiasMes(t), _obra: obras.find(o => mesmoId(o.id, t.obraId)) })).sort((a, b) => (b._calc.total - a._calc.total) || (a.nome || "").localeCompare(b.nome || ""));
+  // Obra que paga o mês: emprestado "apenas hoje" continua contado na obra dele (igual à folha e aos Custos)
+  const trabFiltro = filtroObra === "todas" ? trabalhadores : trabalhadores.filter(t => mesmoId(obraDeCasa(t), filtroObra));
+  const dados = trabFiltro.map(t => ({ ...t, _calc: calcularDiasMes(t), _obra: obras.find(o => mesmoId(o.id, obraDeCasa(t))) })).sort((a, b) => (b._calc.total - a._calc.total) || (a.nome || "").localeCompare(b.nome || ""));
   const totalGeral = dados.reduce((s, d) => s + d._calc.total, 0);
 
   return (
     <div style={{ background: T.superficie, borderRadius: 14, marginBottom: 14, boxShadow: T.sombra, overflow: "hidden" }}>
-      <div onClick={() => setColapsada(c => !c)} style={{ background: `linear-gradient(135deg,${NAVY},${NAVY2 || "#243b7a"})`, color: "#fff", padding: "10px 14px", display: "flex", alignItems: "center", cursor: "pointer" }}>
+      <div onClick={() => setColapsada(c => !c)} style={{ background: `linear-gradient(135deg,${NAVY},${NAVY2 || "#555b61"})`, color: "#fff", padding: "10px 14px", display: "flex", alignItems: "center", cursor: "pointer" }}>
         <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 13, fontWeight: 800 }}>📊 Resumo da Equipe — {meses[mes]}/{ano}</div>
+          <div style={{ fontFamily: DISPLAY_FONT, fontSize: 14, fontWeight: 700, letterSpacing: "-0.01em" }}>Resumo da equipe — {meses[mes]}/{ano}</div>
           <div style={{ fontSize: 10, opacity: 0.85 }}>{dados.length} trabalhador(es) • Total: R$ {totalGeral.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
         </div>
         <div style={{ fontSize: 18 }}>{colapsada ? "▸" : "▾"}</div>
@@ -53,7 +48,7 @@ export function TabelaResumoEquipe({ obras, trabalhadores, historico, onNav }) {
       {!colapsada && (
         <>
           <select value={filtroObra} onChange={e => setFiltroObra(normId(e.target.value))} style={{ width: "100%", padding: "8px 12px", border: "none", borderBottom: `1px solid ${T.borda}`, fontSize: 12, fontWeight: 600, color: T.titulo, background: T.superficie2 }}>
-            <option value="todas">🏗️ Todas as obras</option>
+            <option value="todas">Todas as obras</option>
             {obras.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
           </select>
 
@@ -90,7 +85,7 @@ export function TabelaResumoEquipe({ obras, trabalhadores, historico, onNav }) {
               <tfoot>
                 <tr style={{ background: T.superficie2 }}>
                   <td colSpan={5} style={{ padding: "10px", textAlign: "right", color: T.titulo, fontWeight: 800, fontSize: 11 }}>TOTAL DO MÊS</td>
-                  <td style={{ padding: "10px", textAlign: "right", color: GREEN, fontWeight: 900, fontSize: 13 }}>R$ {totalGeral.toFixed(2)}</td>
+                  <td style={{ padding: "10px", textAlign: "right", color: GREEN, fontWeight: 800, fontSize: 13 }}>R$ {totalGeral.toFixed(2)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -147,16 +142,13 @@ export function TelaEquipe({ obras, trabalhadores, usuarios = [], onBack, onAdd,
 
   const checaASO = (t) => {
     if (!t.asoValidade) return { vencido: false, vencendo: false, dias: null };
-    try {
-      const v = new Date(t.asoValidade);
-      const dias = Math.ceil((v - new Date()) / (1000 * 60 * 60 * 24));
-      return { vencido: dias < 0, vencendo: dias >= 0 && dias <= 30, dias };
-    } catch { return { vencido: false, vencendo: false, dias: null }; }
+    const dias = diasAte(t.asoValidade);
+    return { vencido: dias < 0, vencendo: dias >= 0 && dias <= 30, dias };
   };
 
   const lista = trabalhadores
     .filter(t => filtroObra === "todas" || mesmoId(t.obraId, filtroObra))
-    .filter(t => !busca || t.nome.toLowerCase().includes(busca.toLowerCase()) || (t.cargo || "").toLowerCase().includes(busca.toLowerCase()))
+    .filter(t => !busca || nomeBusca(t).includes(busca.toLowerCase()) || (t.cargo || "").toLowerCase().includes(busca.toLowerCase()))
     .filter(t => {
       if (filtroStatus === "todos") return true;
       const aso = checaASO(t);
@@ -196,8 +188,7 @@ export function TelaEquipe({ obras, trabalhadores, usuarios = [], onBack, onAdd,
         </div>
 
         <div style={{ position: "relative", marginBottom: 8 }}>
-          <span style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }}>🔍</span>
-          <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por nome ou cargo..." style={{ ...inputS, paddingLeft: 38, marginBottom: 0 }} />
+          <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="🔍 Buscar por nome ou cargo..." style={{ ...inputS, marginBottom: 0 }} />
         </div>
         <select value={filtroObra} onChange={e => setFiltroObra(normId(e.target.value))} style={{ ...selS, marginBottom: 12, marginTop: 8 }}>
           <option value="todas">Todas as obras</option>
@@ -211,8 +202,8 @@ export function TelaEquipe({ obras, trabalhadores, usuarios = [], onBack, onAdd,
           const aso = checaASO(t);
           const indicadores = [];
           // Indicador: tem conta de login no sistema
-          const temLogin = usuarios.some(u => u.nome.toLowerCase().trim() === t.nome.toLowerCase().trim() && u.perfil !== "gestor");
-          if (temLogin) indicadores.push({ icon: "🔑", label: "Tem login", cor: BLUE });
+          const temLogin = usuarios.some(u => nomeBusca(u) && nomeBusca(u) === nomeBusca(t) && u.perfil !== "gestor");
+          if (temLogin) indicadores.push({ icon: "🔑", label: "Tem login", cor: T.texto2 });
           if (aso.vencido) indicadores.push({ icon: "🏥", label: `ASO vencido`, cor: RED });
           else if (aso.vencendo) indicadores.push({ icon: "🏥", label: `ASO em ${aso.dias}d`, cor: ORANGE });
           if (!t.epiEntregue) indicadores.push({ icon: "👕", label: "Sem EPI", cor: ORANGE });
@@ -248,25 +239,10 @@ export function TelaEquipe({ obras, trabalhadores, usuarios = [], onBack, onAdd,
                     onRemove(t.id);
                   });
                 }}
-                style={{
-                  background: T.erroFundo,
-                  border: `2px solid ${RED}`,
-                  color: RED,
-                  fontSize: 18,
-                  cursor: "pointer",
-                  marginRight: 6,
-                  borderRadius: 8,
-                  width: 40,
-                  height: 40,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontWeight: 800,
-                  touchAction: "manipulation",
-                  WebkitTapHighlightColor: "rgba(214,59,59,0.3)",
-                  flexShrink: 0,
-                }}
-              >🗑️</button>
+                className="km-botao-remover"
+                title="Remover"
+                style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}
+              ><IconeLixeira /></button>
               <span style={{ color: T.desabilitado, fontSize: 18 }}>›</span>
             </div>
           );
@@ -274,12 +250,12 @@ export function TelaEquipe({ obras, trabalhadores, usuarios = [], onBack, onAdd,
         </Grade>
         )}
         {lista.length === 0 && <div style={{ textAlign: "center", color: T.texto3, padding: 20 }}>Nenhum resultado.</div>}
-        <Btn label="➕ Adicionar Trabalhador" color={NAVY} onClick={() => setModal(true)} style={{ marginTop: 8 }} />
+        <Btn label="Adicionar Trabalhador" color={NAVY} onClick={() => setModal(true)} style={{ marginTop: 8 }} />
       </div>
       <KMFooter />
       <Modal show={modal} title="Novo Trabalhador" onClose={() => setModal(false)}>
-        {[{ l: "Nome Completo", k: "nome", p: "Nome" }, { l: "CPF", k: "cpf", p: "000.000.000-00" }, { l: "Telefone", k: "tel", p: "(27) 9 0000-0000" }, { l: "💰 Diária (R$/dia)", k: "diaria", p: "100" }].map(f => (
-          <div key={f.k}><label style={labelS}>{f.l}</label><input value={form[f.k]} onChange={e => set(f.k, e.target.value)} placeholder={f.p} style={inputS} /></div>
+        {[{ l: "Nome Completo", k: "nome", p: "Nome" }, { l: "CPF", k: "cpf", p: "000.000.000-00" }, { l: "Telefone", k: "tel", p: "(27) 9 0000-0000" }, { l: "💰 Diária (R$/dia)", k: "diaria", p: "Ex.: 150,50", teclado: "decimal" }].map(f => (
+          <div key={f.k}><label style={labelS}>{f.l}</label><input value={form[f.k]} onChange={e => set(f.k, e.target.value)} placeholder={f.p} inputMode={f.teclado} style={inputS} /></div>
         ))}
         <label style={labelS}>Cargo</label>
         <select value={form.cargo} onChange={e => set("cargo", e.target.value)} style={selS}>
@@ -298,7 +274,10 @@ export function TelaEquipe({ obras, trabalhadores, usuarios = [], onBack, onAdd,
         </div>
         <Btn label="SALVAR" color={GREEN} onClick={() => {
           if (!form.nome || !form.cargo || !form.obraId) return;
-          const novo = { id: Date.now(), nome: form.nome, cargo: form.cargo, obraId: normId(form.obraId), cpf: form.cpf, tel: form.tel, diaria: form.diaria };
+          // Campo de texto livre: grava "150,50" como 150.5 (com a vírgula a folha pagava R$ 150)
+          const diaria = valorDigitado(form.diaria);
+          if (diaria === null) { alert("⚠️ Diária inválida. Digite só o valor, por exemplo: 150,50"); return; }
+          const novo = { id: Date.now(), nome: form.nome, cargo: form.cargo, obraId: normId(form.obraId), cpf: form.cpf, tel: form.tel, diaria: String(diaria) };
           onAdd(novo, null); // sempre sem login — é só pra folha
           setModal(false);
           setForm({ nome: "", cargo: "", obraId: "", cpf: "", tel: "", diaria: "" });
@@ -335,20 +314,16 @@ export function TelaFicha({ obras, onBack, onAdd }) {
     "Operador de Máquina": "200", "Motorista": "150", "Vigia": "100",
   };
 
-  const aplicarSugestao = () => {
-    if (form.cargo && SUGESTAO_DIARIA[form.cargo] && !form.diaria) {
-      set("diaria", SUGESTAO_DIARIA[form.cargo]);
-    }
-  };
+  // Preenche a diária do cargo escolhido; só troca o que estava vazio ou era a sugestão do cargo anterior
+  // (o que a pessoa digitou fica). Antes a sugestão saía um cargo atrasada.
+  const escolherCargo = cargo => setForm(f => ({
+    ...f, cargo,
+    diaria: !f.diaria || f.diaria === SUGESTAO_DIARIA[f.cargo] ? SUGESTAO_DIARIA[cargo] || "" : f.diaria,
+  }));
 
-  const handleFoto = (e, campo) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    // foto do rosto fica pequena (800 px); documentos (CTPS, CPF, comprovante) até 1600 px
-    reduzirImagem(file, campo === "foto" ? { ladoMax: 800 } : undefined)
-      .then(dataUrl => set(campo, dataUrl))
-      .catch(() => alert("Não foi possível ler a foto. Tente outra."));
-  };
+  const { preparando, prepararFoto } = useFotoDoFormulario(set);
+  // foto do rosto fica pequena (800 px); documentos (CTPS, CPF, comprovante) até 1600 px
+  const handleFoto = (e, campo) => prepararFoto(campo, e.target.files?.[0], campo === "foto" ? { ladoMax: 800 } : undefined);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
@@ -376,8 +351,7 @@ export function TelaFicha({ obras, onBack, onAdd }) {
                 <div style={{ width: 96, height: 96, borderRadius: 48, background: T.infoFundo, border: `3px solid ${NAVY}`, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 42 }}>👤</div>
               )}
               <div style={{ marginTop: 8 }}>
-                <label style={{ background: T.infoFundo, border: "none", borderRadius: 20, padding: "6px 16px", fontSize: 12, fontWeight: 700, color: T.titulo, cursor: "pointer", display: "inline-block" }}>
-                  📷 {form.foto ? "Trocar Foto" : "Tirar Foto"}
+                <label style={{ background: T.infoFundo, border: "none", borderRadius: 20, padding: "6px 16px", fontSize: 12, fontWeight: 700, color: T.titulo, cursor: "pointer", display: "inline-block" }}>{form.foto ? "Trocar Foto" : "Tirar Foto"}
                   <input type="file" accept="image/*" capture="user" onChange={(e) => handleFoto(e, "foto")} style={{ display: "none" }} />
                 </label>
               </div>
@@ -395,7 +369,7 @@ export function TelaFicha({ obras, onBack, onAdd }) {
             <div style={{ background: T.superficie, borderRadius: 14, padding: 14, boxShadow: T.sombra, marginBottom: 12 }}>
               <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 10, fontSize: 14 }}>💼 Informações Contratuais</div>
               <label style={labelS}>Cargo / Função</label>
-              <select value={form.cargo} onChange={e => { set("cargo", e.target.value); setTimeout(aplicarSugestao, 0); }} style={selS}>
+              <select value={form.cargo} onChange={e => escolherCargo(e.target.value)} style={selS}>
                 <option value="">Selecione</option>
                 {CARGOS.map(c => <option key={c}>{c}</option>)}
               </select>
@@ -406,7 +380,7 @@ export function TelaFicha({ obras, onBack, onAdd }) {
               </select>
               <label style={labelS}>Data de Início</label>
               <input value={form.inicio} onChange={e => set("inicio", e.target.value)} type="date" style={dateS} />
-              <label style={labelS}>💰 Valor da Diária (R$/dia)</label>
+              <label style={labelS}>Valor da Diária (R$/dia)</label>
               <input value={form.diaria} onChange={e => set("diaria", e.target.value)} type="number" placeholder="Ex: 100" style={inputS} />
               {form.cargo && SUGESTAO_DIARIA[form.cargo] && !form.diaria && (
                 <button onClick={() => set("diaria", SUGESTAO_DIARIA[form.cargo])} style={{ background: T.infoFundo, color: T.titulo, border: "none", borderRadius: 8, padding: "6px 12px", fontSize: 11, fontWeight: 700, cursor: "pointer", marginBottom: 8 }}>
@@ -415,7 +389,7 @@ export function TelaFicha({ obras, onBack, onAdd }) {
               )}
               {form.diaria && (
                 <div style={{ background: T.sucessoFundo, borderRadius: 8, padding: "8px 12px", fontSize: 12, color: GREEN, fontWeight: 600 }}>
-                  💰 Diária: R$ {parseFloat(form.diaria).toFixed(2)} • Quinzena cheia (10 dias úteis): R$ {(parseFloat(form.diaria) * 10).toFixed(2)}
+                  💰 Diária: R$ {(numeroBR(form.diaria) || 0).toFixed(2)} • Quinzena cheia (10 dias úteis): R$ {((numeroBR(form.diaria) || 0) * 10).toFixed(2)}
                 </div>
               )}
             </div>
@@ -527,7 +501,7 @@ export function TelaFicha({ obras, onBack, onAdd }) {
               ))}
             </div>
 
-            <Btn label="SALVAR FICHA COMPLETA" color={GOLD} onClick={() => { if (form.nome && form.cpf) { onAdd({ id: Date.now(), ...form, obraId: normId(form.obraId) }); setSalvo(true); } }} style={{ marginBottom: 24 }} />
+            <Btn label={preparando ? ROTULO_PREPARANDO : "SALVAR FICHA COMPLETA"} color={GOLD} disabled={preparando} onClick={() => { if (form.nome && form.cpf) { onAdd({ id: Date.now(), ...form, obraId: normId(form.obraId) }); setSalvo(true); } }} style={{ marginBottom: 24 }} />
           </>
         )}
       </div>
@@ -568,9 +542,9 @@ export function gerarFichaCadastralPDF(t, obra, empresa = {}) {
   // Remuneração
   let remuneracao = "—";
   if (t.formaCalculo === "mensal_fixo" && t.salarioFixo) {
-    remuneracao = `R$ ${parseFloat(t.salarioFixo).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}/mês (fixo)`;
+    remuneracao = `R$ ${(numeroBR(t.salarioFixo) || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}/mês (fixo)`;
   } else if (t.diaria) {
-    remuneracao = `R$ ${parseFloat(t.diaria).toFixed(2).replace(".", ",")}/dia`;
+    remuneracao = `R$ ${(numeroBR(t.diaria) || 0).toFixed(2).replace(".", ",")}/dia`;
   } else if (t.salarioMensal) {
     remuneracao = `R$ ${parseFloat(t.salarioMensal).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}/mês`;
   }
@@ -639,17 +613,17 @@ export function gerarFichaCadastralPDF(t, obra, empresa = {}) {
         .sec { margin: 6px 0 4px; }
         .grade-dados > div { padding: 2px 6px; }
         .grade-dados b { margin-top: 0; }
-        .grade-dados b.destaque { color: #052f3d; font-weight: 800; }
+        .grade-dados b.destaque { color: #1b1b1b; font-weight: 800; }
         .km-assinaturas { margin-top: 6px; }
         .km-assinaturas .ass { margin-top: 26px; }
         .grade-dados .c3 { grid-column: span 3; }
         .ident { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 8px; }
         .ident .grade-dados { flex: 1 1 auto; min-width: 0; margin: 0; }
-        .foto { flex: 0 0 24mm; width: 24mm; height: 32mm; border: 1px solid #d5dce6; background: #f7fbfc; overflow: hidden; }
-        .foto.vazia, .cracha-foto.vazia { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #5c6b73; font-size: 6.5pt; text-align: center; }
+        .foto { flex: 0 0 24mm; width: 24mm; height: 32mm; border: 1px solid #e2e2de; background: #f5f5f2; overflow: hidden; }
+        .foto.vazia, .cracha-foto.vazia { display: flex; flex-direction: column; align-items: center; justify-content: center; color: #555b61; font-size: 6.5pt; text-align: center; }
         .foto span, .cracha-foto span { font-weight: 700; letter-spacing: 0.6px; }
         .foto img, .cracha-foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
-        .local-data { text-align: right; font-size: 8pt; color: #5c6b73; margin: 6px 0 0; }
+        .local-data { text-align: right; font-size: 8pt; color: #555b61; margin: 6px 0 0; }
         /* fecho da ficha: "7. Dados bancários", nota LGPD e assinaturas viajam juntos — a página das assinaturas sempre leva dados do colaborador */
         .ficha-fecho { break-inside: avoid; page-break-inside: avoid; }
         /* carteira: sempre em folha própria (.quebra): os crachás são recortados e a folha assinada fica inteira para arquivo */
@@ -657,19 +631,19 @@ export function gerarFichaCadastralPDF(t, obra, empresa = {}) {
         .km-continua + .ficha-carteira, .ficha-carteira > .sec:first-child, .km-continua + .ficha-fecho > .sec:first-child { margin-top: 0; }
         /* crachá (85 x 54 mm, dois por folha) */
         .crachas { display: flex; flex-wrap: nowrap; justify-content: center; gap: 8mm; margin: 4mm 0 6mm; }
-        .cracha { flex: 0 0 85mm; width: 85mm; height: 54mm; border: 1.5px solid #052f3d; border-radius: 3mm; overflow: hidden; display: flex; flex-direction: column; background: #fff; }
-        .cracha-topo { background: #052f3d; color: #fff; padding: 1.5mm 3mm; display: flex; justify-content: space-between; align-items: center; gap: 2mm; min-height: 7mm; }
+        .cracha { flex: 0 0 85mm; width: 85mm; height: 54mm; border: 1.5px solid #1b1b1b; border-radius: 3mm; overflow: hidden; display: flex; flex-direction: column; background: #fff; }
+        .cracha-topo { background: #1b1b1b; color: #fff; padding: 1.5mm 3mm; display: flex; justify-content: space-between; align-items: center; gap: 2mm; min-height: 7mm; }
         .cracha-empresa { font-size: 7.5pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.15; min-width: 0; overflow: hidden; }
-        .cracha-tag { font-size: 5.5pt; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #ffb830; white-space: nowrap; }
+        .cracha-tag { font-size: 5.5pt; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: #009246; white-space: nowrap; }
         .cracha-logo { max-height: 6mm; max-width: 22mm; background: #fff; border-radius: 1mm; padding: 0.5mm; }
         .cracha-corpo { flex: 1 1 auto; min-height: 0; display: flex; gap: 3mm; padding: 3mm; }
-        .cracha-foto { flex: 0 0 24mm; width: 24mm; height: 32mm; border: 1px solid #d5dce6; background: #f7fbfc; overflow: hidden; font-size: 6pt; }
+        .cracha-foto { flex: 0 0 24mm; width: 24mm; height: 32mm; border: 1px solid #e2e2de; background: #f5f5f2; overflow: hidden; font-size: 6pt; }
         .cracha-info { flex: 1 1 auto; min-width: 0; overflow: hidden; }
-        .cracha-nome { font-size: 9.5pt; font-weight: 800; color: #052f3d; line-height: 1.1; margin-bottom: 1mm; overflow-wrap: anywhere; }
-        .cracha-cargo { font-size: 6.5pt; font-weight: 700; color: #0b7285; letter-spacing: 0.3px; line-height: 1.2; margin-bottom: 1.5mm; overflow-wrap: anywhere; }
-        .cracha-detalhe { font-size: 6pt; color: #1c2a30; line-height: 1.45; }
-        .cracha-detalhe b { color: #5c6b73; font-weight: 700; text-transform: uppercase; font-size: 5.2pt; letter-spacing: 0.3px; }
-        .cracha-base { background: #ffb830; color: #052f3d; font-size: 6pt; font-weight: 700; letter-spacing: 0.4px; text-align: center; padding: 1.3mm 3mm; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cracha-nome { font-size: 9.5pt; font-weight: 800; color: #1b1b1b; line-height: 1.1; margin-bottom: 1mm; overflow-wrap: anywhere; }
+        .cracha-cargo { font-size: 6.5pt; font-weight: 700; color: #007a3a; letter-spacing: 0.3px; line-height: 1.2; margin-bottom: 1.5mm; overflow-wrap: anywhere; }
+        .cracha-detalhe { font-size: 6pt; color: #2a2f33; line-height: 1.45; }
+        .cracha-detalhe b { color: #555b61; font-weight: 700; text-transform: uppercase; font-size: 5.2pt; letter-spacing: 0.3px; }
+        .cracha-base { background: #009246; color: #1b1b1b; font-size: 6pt; font-weight: 700; letter-spacing: 0.4px; text-align: center; padding: 1.3mm 3mm; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .bloco ol { margin: 0; padding-left: 14px; }
         .bloco li { margin: 1px 0; }
       </style>
@@ -822,17 +796,17 @@ export function CalendarioPresenca({ trabalhador, historico, podeEditar = false,
   };
 
   const corFundo = (st) => {
-    if (st === "Presente") return "#dcfce7";
-    if (st === "Falta") return "#fee2e2";
-    if (st === "Atestado") return "#fef3c7";
-    if (st === "Meia") return "#e0f2fe";
+    if (st === "Presente") return "#eaf7ef";
+    if (st === "Falta") return "#fdeeef";
+    if (st === "Atestado") return "#fdf6e8";
+    if (st === "Meia") return "#f0f1f2";
     return T.superficie2; // dia sem registro segue o tema; os status mantêm as cores fixas
   };
   const corTexto = (st) => {
-    if (st === "Presente") return "#15803d";
-    if (st === "Falta") return "#b91c1c";
-    if (st === "Atestado") return "#a16207";
-    if (st === "Meia") return "#0369a1";
+    if (st === "Presente") return "#007a3a";
+    if (st === "Falta") return "#b3202c";
+    if (st === "Atestado") return "#9a5b00";
+    if (st === "Meia") return "#454b51";
     return T.texto3;
   };
 
@@ -937,7 +911,7 @@ export function CalendarioPresenca({ trabalhador, historico, podeEditar = false,
       </div>
       {podeEditar && (
         <div style={{ textAlign: "center", marginTop: 8, fontSize: 10, color: T.titulo, fontWeight: 600, background: T.infoFundo, borderRadius: 8, padding: "6px 8px" }}>
-          ✏️ Modo gestor: toque no dia para corrigir (Presente → Meia → Falta → Atestado → limpar)
+          Modo gestor: toque no dia para corrigir (Presente → Meia → Falta → Atestado → limpar)
         </div>
       )}
     </div>
@@ -948,9 +922,12 @@ export function CalendarioPresenca({ trabalhador, historico, podeEditar = false,
 export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmitidos = [], empresa = {}, usuario, onBack, onEditar, onEditarPresenca }) {
   const [editando, setEditando] = useState(false);
   const [form, setForm] = useState(trabalhador || {});
+  const [aberta, setAberta] = useState(trabalhador || {}); // a ficha como estava quando a edição abriu
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const { preparando, prepararFoto, outroFormulario } = useFotoDoFormulario(set);
 
   if (!trabalhador) return null;
+  const editar = () => { outroFormulario(); setForm(trabalhador); setAberta(trabalhador); setEditando(true); };
   const obra = obras.find(o => mesmoId(o.id, trabalhador.obraId));
   const dias = ultimosDias(30);
   const stats = { Presente: 0, Meia: 0, Falta: 0, Atestado: 0, "Sem registro": 0 };
@@ -965,20 +942,22 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
   const presPct = diasRegistrados ? Math.round((presencas / diasRegistrados) * 100) : 0;
   const fmtN = n => Number.isInteger(n) ? String(n) : n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 
-  // código da obra gravado canônico (sem criar o campo em quem não tem obra, ex.: escritório)
-  const salvar = () => { onEditar("obraId" in form ? { ...form, obraId: normId(form.obraId) } : form); setEditando(false); };
+  // Grava só o que a pessoa mudou, por cima da ficha de agora: gravar a cópia inteira desfazia o que outro aparelho mudou
+  // com a ficha aberta (o "Último pagamento" voltava e o ciclo era pago de novo). Obra com código canônico.
+  const salvar = () => {
+    const mudou = Object.fromEntries(Object.entries(form).filter(([k, v]) => v !== aberta[k]));
+    if ("obraId" in mudou) mudou.obraId = normId(mudou.obraId);
+    onEditar({ ...trabalhador, ...mudou });
+    setEditando(false);
+  };
 
   // ASO próximo do vencimento?
   let asoStatusInfo = null;
-  if (trabalhador.asoValidade) {
-    try {
-      const validade = new Date(trabalhador.asoValidade);
-      const hoje = new Date();
-      const dias = Math.ceil((validade - hoje) / (1000 * 60 * 60 * 24));
-      if (dias < 0) asoStatusInfo = { texto: `Vencido há ${Math.abs(dias)} dias`, cor: RED, icon: "❌" };
-      else if (dias <= 30) asoStatusInfo = { texto: `Vence em ${dias} dia(s)`, cor: ORANGE, icon: "⚠️" };
-      else asoStatusInfo = { texto: `Válido por ${dias} dias`, cor: GREEN, icon: "✅" };
-    } catch (e) {}
+  {
+    const dias = diasAte(trabalhador.asoValidade); // NaN sem data: nenhum dos três
+    if (dias < 0) asoStatusInfo = { texto: `Vencido há ${Math.abs(dias)} dias`, cor: RED, icon: "❌" };
+    else if (dias <= 30) asoStatusInfo = { texto: `Vence em ${dias} dia(s)`, cor: ORANGE, icon: "⚠️" };
+    else if (dias > 30) asoStatusInfo = { texto: `Válido por ${dias} dias`, cor: GREEN, icon: "✅" };
   }
 
   // Aniversário próximo?
@@ -999,7 +978,7 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
       <KMHeader title="Detalhes" sub={trabalhador.nome} onBack={onBack} right={
         <div style={{ display: "flex", gap: 6 }}>
           <button onClick={() => gerarFichaCadastralPDF(trabalhador, obra, empresa)} title="Imprimir Ficha" style={{ background: "rgba(255,255,255,0.15)", border: "none", color: "#fff", borderRadius: 8, padding: "6px 10px", cursor: "pointer", fontSize: 14, fontWeight: 600 }}>🖨️</button>
-          <button onClick={() => setEditando(true)} style={{ background: "rgba(255,255,255,0.15)", border: "none", color: "#fff", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 12, fontWeight: 600 }}>✏️ Editar</button>
+          <button onClick={editar} style={{ background: "rgba(255,255,255,0.15)", border: "none", color: "#fff", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 12, fontWeight: 600 }}><IconeLapis tam={14} /> Editar</button>
         </div>
       } />
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
@@ -1011,7 +990,7 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
           )}
           <div style={{ fontWeight: 800, color: T.titulo, fontSize: 20 }}>{trabalhador.nome}</div>
           <div style={{ fontSize: 13, color: T.texto2 }}>{trabalhador.cargo}</div>
-          <div style={{ fontSize: 12, color: BLUE, marginTop: 4 }}>📍 {obra?.nome || "—"}</div>
+          <div style={{ fontSize: 12, color: T.texto2, marginTop: 4 }}>{obra?.nome || "—"}{trabalhador.obraTemporaria && " · apenas hoje"}</div>
 
           {/* Status ASO */}
           {trabalhador.asoStatus && (
@@ -1039,11 +1018,11 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
           {[
             { l: "CPF", v: trabalhador.cpf || "—" },
             { l: "RG", v: trabalhador.rg || "—" },
-            { l: "Nascimento", v: trabalhador.nasc || "—" },
+            { l: "Nascimento", v: dataBr(trabalhador.nasc) || "—" },
             { l: "Telefone", v: trabalhador.tel || "—" },
-            { l: "Data de início", v: trabalhador.inicio || "—" },
-            { l: "💰 Diária", v: trabalhador.diaria ? `R$ ${parseFloat(trabalhador.diaria).toFixed(2)}/dia` : "—" },
-            { l: "Quinzena cheia (10 dias)", v: trabalhador.diaria ? `R$ ${(parseFloat(trabalhador.diaria) * 10).toFixed(2)}` : "—" },
+            { l: "Data de início", v: dataBr(trabalhador.inicio) || "—" },
+            { l: "💰 Diária", v: trabalhador.diaria ? `R$ ${(numeroBR(trabalhador.diaria) || 0).toFixed(2)}/dia` : "—" },
+            { l: "Quinzena cheia (10 dias)", v: trabalhador.diaria ? `R$ ${((numeroBR(trabalhador.diaria) || 0) * 10).toFixed(2)}` : "—" },
           ].map(d => (
             <div key={d.l} style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: `1px solid ${T.borda}` }}>
               <span style={{ fontSize: 13, color: T.texto2 }}>{d.l}</span>
@@ -1075,7 +1054,7 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
                 {trabalhador.epiEntregue ? "EPI Entregue" : "EPI Pendente"}
               </div>
               {trabalhador.epiEntregue && trabalhador.epiData && (
-                <div style={{ fontSize: 10, color: T.texto2 }}>Entregue em {new Date(trabalhador.epiData).toLocaleDateString("pt-BR")}</div>
+                <div style={{ fontSize: 10, color: T.texto2 }}>Entregue em {dataBr(trabalhador.epiData)}</div>
               )}
             </div>
           </div>
@@ -1084,7 +1063,7 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
         <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
           <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 10, fontSize: 14 }}>📊 Frequência (30 dias)</div>
           <div style={{ textAlign: "center", marginBottom: 12 }}>
-            <div style={{ fontSize: 36, fontWeight: 900, color: presPct >= 80 ? GREEN : presPct >= 50 ? ORANGE : RED }}>{presPct}%</div>
+            <div style={{ fontSize: 36, fontWeight: 800, color: presPct >= 80 ? GREEN : presPct >= 50 ? ORANGE : RED }}>{presPct}%</div>
             <div style={{ fontSize: 11, color: T.texto2 }}>Taxa de presença{diasRegistrados ? ` · ${fmtN(presencas)} de ${diasRegistrados} dia${diasRegistrados > 1 ? "s" : ""} com registro` : " · sem registros"}</div>
           </div>
           <div style={{ display: "flex", gap: 6 }}>
@@ -1160,11 +1139,11 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
             <>
               <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: `1px solid ${T.borda}` }}>
                 <span style={{ fontSize: 13, color: T.texto2 }}>Data do exame</span>
-                <span style={{ fontSize: 13, color: T.titulo, fontWeight: 600 }}>{trabalhador.asoData ? new Date(trabalhador.asoData).toLocaleDateString("pt-BR") : "—"}</span>
+                <span style={{ fontSize: 13, color: T.titulo, fontWeight: 600 }}>{dataBr(trabalhador.asoData) || "—"}</span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: `1px solid ${T.borda}` }}>
                 <span style={{ fontSize: 13, color: T.texto2 }}>Validade</span>
-                <span style={{ fontSize: 13, color: T.titulo, fontWeight: 600 }}>{trabalhador.asoValidade ? new Date(trabalhador.asoValidade).toLocaleDateString("pt-BR") : "—"}</span>
+                <span style={{ fontSize: 13, color: T.titulo, fontWeight: 600 }}>{dataBr(trabalhador.asoValidade) || "—"}</span>
               </div>
               {asoStatusInfo && (
                 <div style={{ marginTop: 8, padding: "8px 12px", borderRadius: 8, background: asoStatusInfo.cor === RED ? T.erroFundo : asoStatusInfo.cor === ORANGE ? T.avisoFundo : T.sucessoFundo, color: asoStatusInfo.cor, fontWeight: 700, fontSize: 13, textAlign: "center" }}>
@@ -1208,7 +1187,7 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
         )}
 
         {/* IMPRIMIR FICHA CADASTRAL */}
-        <Btn label="🖨️ Imprimir ficha cadastral (A4)" color={NAVY} onClick={() => gerarFichaCadastralPDF(trabalhador, obra, empresa)} style={{ marginTop: 10 }} />
+        <Btn label="Imprimir ficha cadastral (A4)" color={NAVY} onClick={() => gerarFichaCadastralPDF(trabalhador, obra, empresa)} style={{ marginTop: 10 }} />
         <div style={{ fontSize: 10, color: T.texto2, textAlign: "center", marginTop: 4, fontStyle: "italic" }}>Documento oficial pra arquivo físico (gaveteiro)</div>
       </div>
       <KMFooter />
@@ -1225,9 +1204,8 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
             <div style={{ width: 80, height: 80, borderRadius: 40, background: T.infoFundo, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 36 }}>👤</div>
           )}
           <div style={{ marginTop: 6 }}>
-            <label style={{ background: T.infoFundo, border: "none", borderRadius: 16, padding: "5px 12px", fontSize: 11, fontWeight: 700, color: T.titulo, cursor: "pointer", display: "inline-block" }}>
-              📷 {form.foto ? "Trocar" : "Adicionar foto"}
-              <input type="file" accept="image/*" capture="user" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; reduzirImagem(f, { ladoMax: 800 }).then(dataUrl => set("foto", dataUrl)).catch(() => alert("Não foi possível ler a foto. Tente outra.")); }} style={{ display: "none" }} />
+            <label style={{ background: T.infoFundo, border: "none", borderRadius: 16, padding: "5px 12px", fontSize: 11, fontWeight: 700, color: T.titulo, cursor: "pointer", display: "inline-block" }}>{form.foto ? "Trocar" : "Adicionar foto"}
+              <input type="file" accept="image/*" capture="user" onChange={e => prepararFoto("foto", e.target.files?.[0], { ladoMax: 800 })} style={{ display: "none" }} />
             </label>
           </div>
         </div>
@@ -1300,8 +1278,8 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
           }
           return "";
         })()} onChange={e => set("admissao", e.target.value)} type="date" style={{ ...dateS }} />
-        <label style={labelS}>💰 Valor da Diária (R$/dia)</label>
-        <input value={form.diaria || ""} onChange={e => set("diaria", e.target.value)} type="number" placeholder="100" style={inputS} />
+        <label style={labelS}>Valor da Diária (R$/dia)</label>
+        <input value={String(form.diaria ?? "").includes(",") ? numeroBR(form.diaria) ?? "" : form.diaria || ""} onChange={e => set("diaria", e.target.value)} type="number" placeholder="100" style={inputS} />
         <label style={labelS}>CTPS / PIS</label>
         <input value={form.ctps || ""} onChange={e => set("ctps", e.target.value)} placeholder="Carteira de Trabalho ou PIS" style={inputS} />
 
@@ -1368,7 +1346,7 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
             ℹ️ O período da folha será definido manualmente cada vez que você gerar a folha desse trabalhador.
           </div>
         )}
-        <label style={labelS}>📌 Último pagamento (âncora do ciclo)</label>
+        <label style={labelS}>Último pagamento (âncora do ciclo)</label>
         <input value={form.ultimoPagamento || ""} onChange={e => set("ultimoPagamento", e.target.value)} type="date" style={{ ...dateS }} />
         <div style={{ fontSize: 10, color: T.texto2, marginTop: -4, marginBottom: 10, lineHeight: 1.4 }}>
           Data da última sexta em que recebeu. A folha "Por Ciclo" usa isso para abrir o próximo período automaticamente (seg–sex).
@@ -1383,15 +1361,18 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
         {form.formaCalculo === "mensal_fixo" && (
           <>
             <label style={labelS}>Salário mensal fixo (R$)</label>
-            <input value={form.salarioFixo || ""} onChange={e => set("salarioFixo", e.target.value)} type="number" placeholder="Ex: 3000" style={inputS} />
+            <input value={String(form.salarioFixo ?? "").includes(",") ? numeroBR(form.salarioFixo) ?? "" : form.salarioFixo || ""} onChange={e => set("salarioFixo", e.target.value)} type="number" placeholder="Ex: 3000" style={inputS} />
           </>
         )}
 
-        <label style={labelS}>Dias não trabalhados que pagam</label>
+        <label style={labelS}>Dias não trabalhados que pagam · hora extra</label>
         <div style={{ display: "flex", gap: 8, marginBottom: 4 }}>
-          {[{ k: "pagaFeriado", l: "🎉 Feriado nacional" }, { k: "pagaAtestado", l: "🏥 Atestado" }].map(o => {
+          {[{ k: "pagaFeriado", l: "🎉 Feriado nacional" }, { k: "pagaAtestado", l: "🏥 Atestado" }, { k: "pagaHoraExtra", l: "⏱️ Hora extra" }].map(o => {
             const ehCLT = (form.formaCalculo || "diaria") === "mensal_fixo";
-            const ativo = form[o.k] !== undefined ? form[o.k] === true : ehCLT;
+            // Hora extra segue a empresa (Sistema → Empresa) quando a ficha não diz nada;
+            // os outros dois seguem o regime CLT, como antes.
+            const padrao = o.k === "pagaHoraExtra" ? empresa?.heAutomatica === true : ehCLT;
+            const ativo = form[o.k] !== undefined ? form[o.k] === true : padrao;
             return (
               <button key={o.k} type="button" onClick={() => set(o.k, !ativo)} style={{
                 flex: 1, padding: "10px 8px", borderRadius: 10, fontSize: 12, fontWeight: 700, cursor: "pointer", textAlign: "center",
@@ -1404,7 +1385,7 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
           })}
         </div>
         <div style={{ fontSize: 11, color: T.texto2, marginBottom: 12 }}>
-          💡 Padrão: CLT paga, diarista não paga. Ajuste por trabalhador.
+          💡 Padrão: feriado e atestado, salário fixo recebe e diarista não; hora extra segue o que está em Sistema › Empresa. Ajuste por trabalhador.
         </div>
 
         <div style={{ fontSize: 13, color: T.texto2, marginBottom: 10, fontWeight: 700, marginTop: 10 }}>🏥 Saúde / ASO</div>
@@ -1519,10 +1500,10 @@ export function TelaTrabalhadorDetalhe({ trabalhador, obras, historico, rdosEmit
           )}
         </div>
 
-        <label style={labelS}>📝 Observações Gerais</label>
+        <label style={labelS}>Observações Gerais</label>
         <textarea value={form.observacoes || ""} onChange={e => set("observacoes", e.target.value)} rows={3} placeholder="Anotações importantes sobre o colaborador" style={{ ...inputS, fontFamily: "inherit" }} />
 
-        <Btn label="💾 SALVAR" color={GREEN} onClick={salvar} />
+        <Btn label={preparando ? ROTULO_PREPARANDO : "SALVAR"} color={GREEN} disabled={preparando} onClick={salvar} />
       </Modal>
     </div>
   );
@@ -1537,10 +1518,10 @@ export function TelaFerias({ obras, trabalhadores, ferias, onBack, onAdd, onRemo
   const [form, setForm] = useState({ trabId: "", inicio: "", fim: "", obs: "" });
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  const hoje = new Date();
-  const emFerias = ferias.filter(f => new Date(f.inicio) <= hoje && new Date(f.fim) >= hoje);
-  const futuras = ferias.filter(f => new Date(f.inicio) > hoje);
-  const passadas = ferias.filter(f => new Date(f.fim) < hoje);
+  // Dias de calendário, com o último dia incluído (em UTC a pessoa saía das férias um dia antes)
+  const emFerias = ferias.filter(f => diasAte(f.inicio) <= 0 && diasAte(f.fim) >= 0);
+  const futuras = ferias.filter(f => diasAte(f.inicio) > 0);
+  const passadas = ferias.filter(f => diasAte(f.fim) < 0);
 
   const salvar = () => {
     if (!form.trabId || !form.inicio || !form.fim) return;
@@ -1558,10 +1539,10 @@ export function TelaFerias({ obras, trabalhadores, ferias, onBack, onAdd, onRemo
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 700, color: T.titulo, fontSize: 13 }}>{t?.nome || "—"}</div>
           <div style={{ fontSize: 11, color: T.texto2 }}>{t?.cargo} • {obra?.nome}</div>
-          <div style={{ fontSize: 11, color, fontWeight: 700, marginTop: 2 }}>{new Date(f.inicio).toLocaleDateString("pt-BR")} → {new Date(f.fim).toLocaleDateString("pt-BR")}</div>
+          <div style={{ fontSize: 11, color, fontWeight: 700, marginTop: 2 }}>{dataBr(f.inicio)} → {dataBr(f.fim)}</div>
           {f.obs && <div style={{ fontSize: 10, color: T.texto3, fontStyle: "italic" }}>{f.obs}</div>}
         </div>
-        <button onClick={() => onRemove(f.id)} style={{ background: T.erroFundo, border: `2px solid ${RED}`, color: RED, cursor: "pointer", padding: "6px 10px", borderRadius: 8, fontSize: 16, fontWeight: 800, touchAction: "manipulation", WebkitTapHighlightColor: "rgba(214,59,59,0.3)" }}>🗑️</button>
+        <button title="Remover" className="km-botao-remover" onClick={() => { confirmar(`Remover as férias de ${t?.nome || "—"}?`, () => { onRemove(f.id); }); }} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
       </div>
     );
   };
@@ -1572,15 +1553,15 @@ export function TelaFerias({ obras, trabalhadores, ferias, onBack, onAdd, onRemo
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
         <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
           <div style={{ flex: 1, background: GREEN, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{emFerias.length}</div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>{emFerias.length}</div>
             <div style={{ fontSize: 10 }}>Em férias</div>
           </div>
           <div style={{ flex: 1, background: BLUE, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{futuras.length}</div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>{futuras.length}</div>
             <div style={{ fontSize: 10 }}>Programadas</div>
           </div>
           <div style={{ flex: 1, background: T.texto3, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-            <div style={{ fontSize: 22, fontWeight: 900 }}>{passadas.length}</div>
+            <div style={{ fontSize: 22, fontWeight: 800 }}>{passadas.length}</div>
             <div style={{ fontSize: 10 }}>Concluídas</div>
           </div>
         </div>
@@ -1598,7 +1579,7 @@ export function TelaFerias({ obras, trabalhadores, ferias, onBack, onAdd, onRemo
           {passadas.slice(0, 5).map(f => renderItem(f, T.texto3))}
         </>}
 
-        <Btn label="➕ Programar Férias" color={NAVY} onClick={() => setModal(true)} style={{ marginTop: 12 }} />
+        <Btn label="Programar Férias" color={NAVY} onClick={() => setModal(true)} style={{ marginTop: 12 }} />
       </div>
       <KMFooter />
 
@@ -1669,11 +1650,11 @@ export function TelaRH({ obras, trabalhadores, onBack, onVerTrabalhador }) {
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
         {aba === "aniversarios" && (
           <>
-            <div style={{ background: `linear-gradient(135deg,#fbbf24,#f59e0b)`, borderRadius: 14, padding: 14, marginBottom: 12, color: "#fff", boxShadow: "0 4px 14px #f59e0b44" }}>
-              <div style={{ fontSize: 11, opacity: 0.9 }}>Aniversariantes</div>
-              <div style={{ fontSize: 22, fontWeight: 900 }}>🎂 {meses[mesAtual]}</div>
-              <div style={{ fontSize: 12, opacity: 0.9, marginTop: 2 }}>{aniversariantes.length} colaborador(es) este mês</div>
-            </div>
+            <section style={{ background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 14, padding: "16px 20px", marginBottom: 12, boxShadow: T.sombra }}>
+              <div style={{ fontSize: 10.5, letterSpacing: "0.1em", textTransform: "uppercase", color: T.texto3, fontWeight: 700 }}>Aniversariantes</div>
+              <div style={{ fontFamily: DISPLAY_FONT, fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em", color: T.titulo, lineHeight: 1.05, marginTop: 6 }}>{meses[mesAtual]}</div>
+              <div style={{ fontSize: 12, color: T.texto2, marginTop: 5, fontWeight: 600 }}>{aniversariantes.length} {aniversariantes.length === 1 ? "colaborador" : "colaboradores"} este mês</div>
+            </section>
 
             {aniversariantes.length === 0 ? (
               <div style={{ background: T.superficie, borderRadius: 12, padding: 24, textAlign: "center", color: T.texto3 }}>
@@ -1683,9 +1664,9 @@ export function TelaRH({ obras, trabalhadores, onBack, onVerTrabalhador }) {
               const obra = obras.find(o => mesmoId(o.id, t.obraId));
               const eHoje = t.dia === hoje.getDate();
               return (
-                <div key={t.id} onClick={() => onVerTrabalhador(t)} style={{ background: eHoje ? T.avisoFundo : T.superficie, borderRadius: 12, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", boxShadow: T.sombra, cursor: "pointer", borderLeft: `4px solid ${eHoje ? "#f59e0b" : "#fbbf24"}` }}>
+                <div key={t.id} onClick={() => onVerTrabalhador(t)} style={{ background: eHoje ? T.avisoFundo : T.superficie, borderRadius: 12, padding: "12px 14px", marginBottom: 8, display: "flex", alignItems: "center", boxShadow: T.sombra, cursor: "pointer", borderLeft: `4px solid ${eHoje ? "#9a5b00" : "#e8b461"}` }}>
                   <div style={{ width: 50, textAlign: "center" }}>
-                    <div style={{ fontSize: 22, fontWeight: 900, color: eHoje ? T.avisoTexto : T.titulo }}>{String(t.dia).padStart(2, "0")}</div>
+                    <div style={{ fontSize: 22, fontWeight: 800, color: eHoje ? T.avisoTexto : T.titulo }}>{String(t.dia).padStart(2, "0")}</div>
                     <div style={{ fontSize: 9, color: T.texto2, textTransform: "uppercase" }}>{meses[mesAtual].slice(0, 3)}</div>
                   </div>
                   <div style={{ flex: 1, marginLeft: 10 }}>
@@ -1708,11 +1689,11 @@ export function TelaRH({ obras, trabalhadores, onBack, onVerTrabalhador }) {
           <>
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
               <div style={{ flex: 1, background: GREEN, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-                <div style={{ fontSize: 22, fontWeight: 900 }}>{epiEntregue.length}</div>
+                <div style={{ fontSize: 22, fontWeight: 800 }}>{epiEntregue.length}</div>
                 <div style={{ fontSize: 10 }}>EPI Entregue</div>
               </div>
               <div style={{ flex: 1, background: RED, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-                <div style={{ fontSize: 22, fontWeight: 900 }}>{epiPendente.length}</div>
+                <div style={{ fontSize: 22, fontWeight: 800 }}>{epiPendente.length}</div>
                 <div style={{ fontSize: 10 }}>Pendentes</div>
               </div>
             </div>
@@ -1729,7 +1710,7 @@ export function TelaRH({ obras, trabalhadores, onBack, onVerTrabalhador }) {
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: 700, color: T.titulo, fontSize: 13 }}>{t.nome}</div>
                         <div style={{ fontSize: 11, color: T.texto2 }}>{t.cargo} • {obra?.nome}</div>
-                        {tamanhos && <div style={{ fontSize: 10, color: BLUE, marginTop: 2 }}>{tamanhos}</div>}
+                        {tamanhos && <div style={{ fontSize: 10, color: T.texto2, marginTop: 2 }}>{tamanhos}</div>}
                         {!tamanhos && <div style={{ fontSize: 10, color: ORANGE, marginTop: 2 }}>⚠️ Tamanhos não cadastrados</div>}
                       </div>
                       <span style={{ color: T.desabilitado, fontSize: 18 }}>›</span>
@@ -1750,7 +1731,7 @@ export function TelaRH({ obras, trabalhadores, onBack, onVerTrabalhador }) {
                       <div style={{ flex: 1 }}>
                         <div style={{ fontWeight: 700, color: T.titulo, fontSize: 13 }}>{t.nome}</div>
                         <div style={{ fontSize: 11, color: T.texto2 }}>{t.cargo} • {obra?.nome}</div>
-                        {t.epiData && <div style={{ fontSize: 10, color: GREEN, marginTop: 2 }}>📅 Entregue em {new Date(t.epiData).toLocaleDateString("pt-BR")}</div>}
+                        {t.epiData && <div style={{ fontSize: 10, color: GREEN, marginTop: 2 }}>📅 Entregue em {dataBr(t.epiData)}</div>}
                       </div>
                       <span style={{ color: T.desabilitado, fontSize: 18 }}>›</span>
                     </div>
@@ -1793,7 +1774,7 @@ export function TelaContatos({ obras, trabalhadores, usuarios, onBack, onVerTrab
 
   const filtrados = lista.filter(p => {
     const passaObra = filtroObra === "todas" || mesmoId(p.obraId, filtroObra);
-    const passaBusca = !busca || p.nome.toLowerCase().includes(busca.toLowerCase()) || (p.cargo || "").toLowerCase().includes(busca.toLowerCase());
+    const passaBusca = !busca || nomeBusca(p).includes(busca.toLowerCase()) || (p.cargo || "").toLowerCase().includes(busca.toLowerCase());
     return passaObra && passaBusca;
   });
 
@@ -1843,7 +1824,7 @@ export function TelaContatos({ obras, trabalhadores, usuarios, onBack, onVerTrab
 
         {Object.entries(grupos).map(([nomeObra, pessoas]) => (
           <div key={nomeObra} style={{ marginBottom: 14 }}>
-            <div style={{ fontSize: 11, color: T.texto2, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8, fontWeight: 700 }}>📍 {nomeObra}</div>
+            <div style={{ fontSize: 11, color: T.texto2, textTransform: "uppercase", letterSpacing: 1, marginBottom: 8, fontWeight: 700 }}>{nomeObra}</div>
             {pessoas.map(p => {
               const tel = limparTel(p.tel);
               return (
@@ -1880,38 +1861,34 @@ export function TelaAdiantamentos({ obras, trabalhadores, adiantamentos, onBack,
 
   const salvar = () => {
     if (!form.trabId || !form.valor) return;
-    onAdd({ id: Date.now(), trabId: normId(form.trabId), valor: parseFloat(form.valor), motivo: form.motivo, data: form.data, ts: Date.now(), descontado: false });
+    if (!dataCompleta(form.data)) { alert("⚠️ Escolha a data do vale: é por ela que a folha sabe quando descontar."); return; }
+    onAdd({ id: Date.now(), trabId: normId(form.trabId), valor: parseFloat(form.valor), motivo: form.motivo, data: dataBr(form.data), ts: Date.now(), descontado: false });
     setForm({ trabId: "", valor: "", motivo: "", data: new Date().toLocaleDateString("pt-BR") });
     setModal(false);
   };
 
-  // Adiantamentos do mês atual
-  const hoje = new Date();
-  const ehMesAtual = (data) => {
-    try {
-      const [d, m, a] = data.split("/");
-      return parseInt(m) - 1 === hoje.getMonth() && parseInt(a) === hoje.getFullYear();
-    } catch { return false; }
-  };
+  // Adiantamentos do mês atual (vale gravado como "05/12/2026" ou "2026-12-05")
+  const ehMesAtual = data => dataIso(data).startsWith(dataIso(new Date()).slice(0, 7));
 
+  const valeEsquecido = a => valeSemData(a) && saldoDoVale(a) > 0;
   const adiantMes = adiantamentos.filter(a => ehMesAtual(a.data));
-  const totalMes = adiantMes.reduce((s, a) => s + a.valor, 0);
+  const totalMes = adiantMes.reduce((s, a) => s + (numeroBR(a.valor) || 0), 0);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
       <KMHeader title="Adiantamentos" sub="Vales e antecipações" onBack={onBack} />
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
-        <div style={{ background: `linear-gradient(135deg,${ORANGE},#c2410c)`, borderRadius: 14, padding: 16, marginBottom: 12, color: "#fff", boxShadow: "0 4px 14px #ea580c44" }}>
-          <div style={{ fontSize: 11, opacity: 0.9 }}>Total adiantado este mês</div>
-          <div style={{ fontSize: 30, fontWeight: 900 }}>R$ {totalMes.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
-          <div style={{ fontSize: 11, opacity: 0.85, marginTop: 4 }}>{adiantMes.length} adiantamento(s) registrado(s)</div>
-        </div>
+        <section style={{ background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 14, padding: "18px 20px", marginBottom: 12, boxShadow: T.sombra }}>
+          <div style={{ fontSize: 10.5, letterSpacing: "0.1em", textTransform: "uppercase", color: T.texto3, fontWeight: 700 }}>Total adiantado este mês</div>
+          <div style={{ fontFamily: DISPLAY_FONT, fontSize: 32, fontWeight: 800, letterSpacing: "-0.025em", color: T.titulo, lineHeight: 1.05, marginTop: 6, fontVariantNumeric: "tabular-nums" }}><span style={{ fontSize: 17, fontWeight: 700, color: T.texto2 }}>R$ </span>{totalMes.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</div>
+          <div style={{ fontSize: 12, color: T.texto2, marginTop: 6, fontWeight: 600 }}>{adiantMes.length} {adiantMes.length === 1 ? "adiantamento registrado" : "adiantamentos registrados"}</div>
+        </section>
 
         <div style={{ background: T.avisoFundo, borderRadius: 10, padding: "10px 14px", fontSize: 11, color: T.avisoTexto, marginBottom: 12 }}>
-          💡 Cada vale é descontado uma vez só, na folha cujo período inclui a data dele (qualquer regime). Ao arquivar a folha, o vale fica marcado como descontado.
+          💡 Cada vale é descontado uma vez só, na folha cujo período inclui a data dele (qualquer regime). Ao arquivar a folha, o vale fica marcado como descontado. Se o vale for maior que o pagamento, o que faltar passa para a próxima folha.
         </div>
 
-        <Btn label="➕ Registrar Adiantamento" color={ORANGE} onClick={() => setModal(true)} style={{ marginBottom: 14 }} />
+        <Btn label="Registrar Adiantamento" color={ORANGE} onClick={() => setModal(true)} style={{ marginBottom: 14 }} />
 
         <div style={{ fontWeight: 700, color: T.titulo, marginBottom: 8, fontSize: 13 }}>📜 Histórico</div>
         {adiantamentos.length === 0 && <div style={{ background: T.superficie, borderRadius: 12, padding: 20, textAlign: "center", color: T.texto3 }}>Nenhum adiantamento registrado.</div>}
@@ -1923,14 +1900,14 @@ export function TelaAdiantamentos({ obras, trabalhadores, adiantamentos, onBack,
               return { ...a, t, obra };
             })}
             colunas={[
-              { chave: "data", titulo: "Data", render: a => a.data },
+              { chave: "data", titulo: "Data", render: a => valeEsquecido(a) ? <span style={{ display: "block", whiteSpace: "normal", maxWidth: 200, lineHeight: 1.3, color: RED, fontWeight: 700 }}>⚠️ {a.data || "sem data"}: não entra em nenhuma folha. Remova e registre de novo.</span> : a.data },
               { chave: "trab", titulo: "Trabalhador", render: a => <span style={{ fontWeight: 700, color: T.titulo }}>{a.t?.nome || "—"}</span> },
               { chave: "cargo", titulo: "Cargo · Obra", render: a => <span style={{ color: T.texto2 }}>{[a.t?.cargo, a.obra?.nome].filter(Boolean).join(" · ") || "—"}</span> },
-              { chave: "motivo", titulo: "Motivo", render: a => a.motivo ? <span style={{ color: T.texto2, fontStyle: "italic" }}>{a.motivo}</span> : <span style={{ color: T.texto3 }}>—</span> },
-              { chave: "valor", titulo: "Valor", alinhar: "right", render: a => <span style={{ fontWeight: 800, color: ORANGE }}>R$ {a.valor.toFixed(2)}</span> },
-              { chave: "descontado", titulo: "Descontado em", render: a => a.descontadoEm ? <span style={{ color: GREEN, fontWeight: 700 }}>✅ {a.descontadoEm}</span> : <span style={{ color: T.texto3 }}>Pendente</span> },
+              { chave: "motivo", titulo: "Motivo", render: a => a.motivo ? <span style={{ display: "block", whiteSpace: "normal", overflowWrap: "break-word", maxWidth: 200, lineHeight: 1.3, color: T.texto2, fontStyle: "italic" }}>{a.motivo}</span> : <span style={{ color: T.texto3 }}>—</span> },
+              { chave: "valor", titulo: "Valor", alinhar: "right", render: a => <span style={{ fontWeight: 800, color: ORANGE }}>R$ {(numeroBR(a.valor) || 0).toFixed(2)}</span> },
+              { chave: "descontado", titulo: "Descontado em", render: a => a.descontadoEm ? <span style={{ color: GREEN, fontWeight: 700 }}>✅ {a.descontadoEm}</span> : <span style={{ color: T.texto3 }}>{descontadoDoVale(a) > 0 ? `Falta R$ ${saldoDoVale(a).toFixed(2)}` : "Pendente"}</span> },
               { chave: "acao", titulo: "", alinhar: "right", largura: 48, render: a => (
-                <button type="button" title="Remover adiantamento" onClick={e => { e.stopPropagation(); confirmar("Remover este adiantamento?", () => { onRemove(a.id); }); }} style={{ background: "transparent", border: "none", color: RED, cursor: "pointer", fontSize: 14, padding: "4px 6px", borderRadius: 6 }}>🗑️</button>
+                <button className="km-botao-remover" type="button" title="Remover adiantamento" onClick={e => { e.stopPropagation(); confirmar("Remover este adiantamento?", () => { onRemove(a.id); }); }} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
               ) },
             ]}
           />
@@ -1945,12 +1922,14 @@ export function TelaAdiantamentos({ obras, trabalhadores, adiantamentos, onBack,
                   <div style={{ fontWeight: 700, color: T.titulo, fontSize: 13 }}>{t?.nome || "—"}</div>
                   <div style={{ fontSize: 11, color: T.texto2 }}>{t?.cargo} • {obra?.nome}</div>
                   <div style={{ fontSize: 10, color: T.texto2, marginTop: 2 }}>📅 {a.data}</div>
+                  {valeEsquecido(a) && <div style={{ fontSize: 10, color: RED, fontWeight: 700, marginTop: 2 }}>⚠️ Data inválida: este vale não entra em nenhuma folha. Remova e registre de novo.</div>}
                   {a.descontadoEm && <div style={{ fontSize: 10, color: GREEN, fontWeight: 700, marginTop: 2 }}>✅ Descontado em {a.descontadoEm}</div>}
+                  {!a.descontadoEm && descontadoDoVale(a) > 0 && <div style={{ fontSize: 10, color: ORANGE, fontWeight: 700, marginTop: 2 }}>Descontado R$ {descontadoDoVale(a).toFixed(2)} · falta R$ {saldoDoVale(a).toFixed(2)}</div>}
                   {a.motivo && <div style={{ fontSize: 11, color: T.texto2, fontStyle: "italic", marginTop: 2 }}>"{a.motivo}"</div>}
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 16, fontWeight: 900, color: ORANGE }}>R$ {a.valor.toFixed(2)}</div>
-                  <button onClick={() => { confirmar("Remover este adiantamento?", () => { onRemove(a.id); }); }} style={{ background: T.erroFundo, border: `2px solid ${RED}`, color: RED, cursor: "pointer", fontSize: 16, marginTop: 2, padding: "6px 10px", borderRadius: 8, fontWeight: 800, touchAction: "manipulation", WebkitTapHighlightColor: "rgba(214,59,59,0.3)" }}>🗑️</button>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: ORANGE }}>R$ {(numeroBR(a.valor) || 0).toFixed(2)}</div>
+                  <button title="Remover" className="km-botao-remover" onClick={() => { confirmar("Remover este adiantamento?", () => { onRemove(a.id); }); }} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
                 </div>
               </div>
             </div>
@@ -1970,8 +1949,9 @@ export function TelaAdiantamentos({ obras, trabalhadores, adiantamentos, onBack,
         <label style={labelS}>Motivo (opcional)</label>
         <input value={form.motivo} onChange={e => set("motivo", e.target.value)} placeholder="Ex: emergência, mercado, etc." style={inputS} />
         <label style={labelS}>Data</label>
-        <input value={form.data} onChange={e => set("data", e.target.value)} placeholder="DD/MM/AAAA" style={inputS} />
-        <Btn label="✓ REGISTRAR" color={GREEN} onClick={salvar} />
+        {/* ano pela metade ("0002") fica como o navegador mandou: convertido, o campo se apagava no meio da digitação */}
+        <input type="date" value={dataIso(form.data) || form.data || ""} onChange={e => set("data", e.target.value)} style={dateS} />
+        <Btn label="REGISTRAR" color={GREEN} onClick={salvar} />
       </Modal>
     </div>
   );
@@ -1995,11 +1975,8 @@ export function TelaExames({ obras, trabalhadores, empresa: empresaProp, onBack,
 
   const checaASO = (t) => {
     if (!t.asoValidade) return { tem: false };
-    try {
-      const v = new Date(t.asoValidade);
-      const dias = Math.ceil((v - new Date()) / (1000 * 60 * 60 * 24));
-      return { tem: true, dias, vencido: dias < 0, vencendo: dias >= 0 && dias <= 30, ok: dias > 30 };
-    } catch { return { tem: false }; }
+    const dias = diasAte(t.asoValidade);
+    return { tem: !Number.isNaN(dias), dias, vencido: dias < 0, vencendo: dias >= 0 && dias <= 30, ok: dias > 30 };
   };
 
   const trabComStatus = trabalhadores.map(t => ({ ...t, _aso: checaASO(t) }));
@@ -2092,7 +2069,7 @@ export function TelaExames({ obras, trabalhadores, empresa: empresaProp, onBack,
     vence_30: { bg: ORANGE, light: T.avisoFundo, icon: "⚠️", titulo: "Vencendo em 30 dias" },
     apto: { bg: GREEN, light: T.sucessoFundo, icon: "✅", titulo: "Aptos" },
     inapto: { bg: RED, light: T.erroFundo, icon: "🚫", titulo: "Inaptos / Restrições" },
-    sem_aso: { bg: "#888", light: T.superficie2, icon: "❓", titulo: "Sem ASO" }, // bg fica hex: recebe sufixo alfa (`${c.bg}33`)
+    sem_aso: { bg: "#767b81", light: T.superficie2, icon: "❓", titulo: "Sem ASO" }, // bg fica hex: recebe sufixo alfa (`${c.bg}33`)
   };
 
   return (
@@ -2107,7 +2084,7 @@ export function TelaExames({ obras, trabalhadores, empresa: empresaProp, onBack,
             return (
               <button key={k} onClick={() => setFiltro(k)} style={{ background: filtro === k ? c.bg : T.superficie, color: filtro === k ? "#fff" : T.titulo, border: filtro === k ? "none" : `1.5px solid ${c.bg}33`, borderRadius: 12, padding: "10px 8px", cursor: "pointer", textAlign: "left", boxShadow: filtro === k ? `0 4px 14px ${c.bg}55` : "none" }}>
                 <div style={{ fontSize: 22 }}>{c.icon}</div>
-                <div style={{ fontSize: 22, fontWeight: 900, marginTop: 2 }}>{l.length}</div>
+                <div style={{ fontSize: 22, fontWeight: 800, marginTop: 2 }}>{l.length}</div>
                 <div style={{ fontSize: 10, opacity: filtro === k ? 0.9 : 0.7 }}>{c.titulo}</div>
               </button>
             );
@@ -2116,7 +2093,7 @@ export function TelaExames({ obras, trabalhadores, empresa: empresaProp, onBack,
 
         <div style={{ fontWeight: 700, color: T.titulo, marginBottom: 8, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span>{cores[filtro].icon} {cores[filtro].titulo} • {lista.length}</span>
-          {lista.length > 0 && <button onClick={exportar} style={{ background: "none", border: `1px solid ${BLUE}`, color: BLUE, borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>📄 PDF</button>}
+          {lista.length > 0 && <button onClick={exportar} style={{ background: "none", border: `1px solid ${T.borda2}`, color: T.acento, borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>📄 PDF</button>}
         </div>
 
         {lista.length === 0 ? (
@@ -2142,8 +2119,8 @@ export function TelaExames({ obras, trabalhadores, empresa: empresaProp, onBack,
                 {t.asoValidade && (
                   <div style={{ fontSize: 11, color: cores[filtro].bg, fontWeight: 700, marginTop: 2 }}>
                     {filtro === "vencido" && `❌ Vencido há ${Math.abs(t._aso.dias)} dia(s)`}
-                    {filtro === "vence_30" && `⚠️ Vence em ${t._aso.dias} dia(s) — ${new Date(t.asoValidade).toLocaleDateString("pt-BR")}`}
-                    {filtro === "apto" && `✅ Válido até ${new Date(t.asoValidade).toLocaleDateString("pt-BR")}`}
+                    {filtro === "vence_30" && `⚠️ Vence em ${t._aso.dias} dia(s) — ${dataBr(t.asoValidade)}`}
+                    {filtro === "apto" && `✅ Válido até ${dataBr(t.asoValidade)}`}
                     {filtro === "inapto" && `🚫 ${t.asoStatus}`}
                   </div>
                 )}

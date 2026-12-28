@@ -54,12 +54,15 @@ export function filtrarDadosPermitidos(u, nome, dados) {
   if (p.colecao === 'obrasCampo') return lista.map(obraCampo);
   return lista;
 }
+/* trabalhadores: a equipe do perfil guardada no aparelho; null = nenhuma desceu para cá ainda */
 export function filtrarCachePermitido(u, chave, valor, trabalhadores = []) {
   if (!u || u.ativo === false) return null;
   if (chave === 'usuarios') return administraPessoas(u) ? valor : (Array.isArray(valor) ? valor.map(d => perfilCampo(d,d.firebaseUid || d.id)) : []);
   if (chave === 'historico') {
     if (u.perfil === 'gestor' && politicaColecao(u,'presencas').leitura) return valor;
     if (u.perfil !== 'encarregado') return {};
+    // Reativado depois do corte: a equipe saiu do aparelho e o ponto ficou. Sem ela não dá para saber de quem é; são só códigos
+    if (!trabalhadores) return valor;
     const ids = new Set(trabalhadores.map(t => String(t.id)));
     return Object.fromEntries(Object.entries(valor || {}).map(([dia,ps]) => [dia,Object.fromEntries(Object.entries(ps || {}).filter(([id]) => ids.has(id)))]));
   }

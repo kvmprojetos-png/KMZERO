@@ -92,7 +92,7 @@ export function higienizarCachePermissoes(perfil, { empresaId = perfil?.empresaI
       throw new Error("Cache local inválido. Preserve os dados antes de alterar suas permissões.");
     }
   }
-  const trabalhadores = filtrarCachePermitido(perfil, "trabalhadores", valores.trabalhadores || []) || [];
+  const trabalhadores = valores.trabalhadores?.length ? filtrarCachePermitido(perfil, "trabalhadores", valores.trabalhadores) || [] : null;
   const permitidos = {};
   const chavesRestritas = [];
   for (const [nome, valor] of Object.entries(valores)) {
@@ -389,6 +389,233 @@ export async function executarSaida({ plano, backupConfirmado = false, ...opcoes
     if (!saiu) storage.removeItem(CHAVE_LIMPEZA_PENDENTE);
     return { ok: false, erro: e?.message || "Não foi possível concluir a saída segura.", recarregar: cacheEncerrado || !!e?.recarregar, limpezaPendente: saiu };
   }
+}
+
+/* ── Acesso revogado (VULN-06) ───────────────────────────────────────────────
+   Desativar alguem em Sistema -> Usuarios e acessos fechava a sessao e parava a
+   sincronizacao, mas deixava no aparelho tudo o que a pessoa ja tinha visto:
+   salarios, CPF, PIX, diarias, presencas e os anexos. O servidor estava certo
+   (perfilAtivo nas regras, politicaColecao nas APIs); o aparelho e que guardava.
+
+   Aqui a regra da saida segura se INVERTE de proposito. A copia confirmada
+   protege quem esta saindo com os proprios dados; quem foi desativado e
+   justamente quem nao pode continuar com eles, e seria ele a confirmar a copia.
+   O que sai e o espelho do que esta na nuvem. O que existe SO neste aparelho nao e
+   espelho, e apagar seria perder de vez (soNesteAparelho, abaixo): lancamento que a
+   nuvem nunca confirmou, foto que nao subiu e anexo de obra ficam guardados.
+
+   Limite honesto: dado em texto no aparelho de outra pessoa nao se recolhe. Quem
+   copiar o localStorage antes, ou simplesmente nao abrir o app, fica com o que
+   levou. Isto reduz a exposicao no caso comum e no aparelho revendido ou perdido;
+   nao e um controle de acesso.
+
+   Em duas partes porque a segunda exige terminate() e recarga: o localStorage sai
+   agora, o resto fica marcado para a proxima abertura. Se ficou gravacao na fila de envio
+   do Firestore (feita sem sinal), a segunda parte espera DIAS_DA_FILA dias: a fila mora no
+   mesmo cache, so existe neste aparelho e sobe sozinha se a pessoa voltar a ter acesso. */
+export const CHAVE_REVOGACAO_PENDENTE = "_kmzero_revogacao_pendente";
+
+/* Quem corta o acesso é a resposta do SERVIDOR, e só ela. Sem sinal, o Firestore entrega
+   "perfil não existe" vindo de um cache vazio (aparelho sem IndexedDB, visto em iPhones): é
+   falta de resposta. Tratar isso como acesso cortado apagaria ponto, pedido e RDO que ainda
+   não subiram, justo no aparelho em que o localStorage é a única cópia. */
+export const perfilValeNaEmpresa = (perfil, empresaId) =>
+  !!perfil && perfil.ativo !== false && !!empresaId && perfil.empresaId === empresaId;
+export const acessoCortado = (perfil, empresaId, doServidor) =>
+  doServidor === true && !!empresaId && !perfilValeNaEmpresa(perfil, empresaId);
+
+/* O que existe só neste aparelho. Caso real: o gestor remove e cadastra a pessoa de novo para
+   acertar o acesso, e o celular dela tinha lançamento feito sem sinal. Fica o registro que a
+   nuvem nunca confirmou (listas _syncIds_, de cloudSync.js e store.js), a foto que não subiu e
+   o ponto dos últimos dias (só códigos, sem nome nem valor). O RDO emitido ou editado nesses dias também fica: a lista
+   diz que a nuvem tem o RDO, não que recebeu a última edição, e na volta vale a versão mais nova. Cadastro, salário, CPF, PIX e vale
+   que já estão na nuvem saem na hora.
+   Foto não sobe com o registro (cloudSync.js): cupom, nota, comprovante e logotipo só existem no aparelho em que
+   foram postos, e o registro que os carrega fica. Da ficha, que tem salário e PIX, fica só a foto (FOTOS_DA_FICHA). */
+const LANCADO_NA_OBRA = new Set(["rdos", "pedidos", "diario", "abastecimentos"]);
+const COM_FOTO = new Set(["rdos", "diario", "abastecimentos", "recebimentos", "despesasAvulsas"]);
+const temFoto = v => typeof v === "string" ? v.startsWith("data:") : !!v && typeof v === "object" && Object.values(v).some(temFoto);
+const DIAS_RECENTES = 7; // ponto e RDO
+const DIAS_DA_FILA = 30; // quanto o que ficou por enviar espera a pessoa voltar a ter acesso
+/* Foto do trabalhador e dos documentos dele, à parte e só com o código da ficha. Volta para a ficha quando quem cuida da
+   equipe entra de novo neste aparelho (devolverFotosDaFicha). O "_" deixa a chave fora dos filtros por permissão. */
+const FOTOS_DA_FICHA = "_fotosFicha";
+const lerListaDe = bruto => { try { const v = JSON.parse(bruto); return Array.isArray(v) ? v : []; } catch { return []; } };
+const lerLista = (storage, chave) => lerListaDe(storage.getItem(chave));
+function guardarFotosDaFicha(prefixo, fichas, sobra, storage) {
+  const inteiras = new Set((sobra || []).map(x => String(x.id))); // cadastro que a nuvem não tem já ficou, com foto e tudo
+  const novas = fichas.filter(x => x && x.id !== undefined && x.id !== null && temFoto(x) && !inteiras.has(String(x.id)))
+    .map(x => Object.fromEntries(Object.entries(x).filter(([k, v]) => k === "id" || temFoto(v))));
+  if (!novas.length) return;
+  const ids = new Set(novas.map(x => String(x.id)));
+  storage.setItem(prefixo + FOTOS_DA_FICHA, JSON.stringify([...lerLista(storage, prefixo + FOTOS_DA_FICHA).filter(x => !ids.has(String(x?.id))), ...novas]));
+}
+/* Só acrescenta a foto que falta na ficha; devolve a mesma lista se não há o que fazer. A foto sai da guarda quando a
+   lista GRAVADA no aparelho já a tem: se a gravação falhar (memória cheia), ela continua guardada. */
+export function devolverFotosDaFicha(empresaId, fichas, storage = storagePadrao()) {
+  const prefixo = `${validarEmpresa(empresaId)}_`;
+  const guardadas = lerLista(storage, prefixo + FOTOS_DA_FICHA);
+  if (!guardadas.length) return fichas;
+  const falta = (g, ficha) => Object.entries(g).filter(([k]) => k !== "id" && !temFoto(ficha?.[k]));
+  const gravadas = new Map(lerLista(storage, `${prefixo}trabalhadores`).map(x => [String(x?.id), x]));
+  const pendentes = guardadas.filter(g => falta(g, gravadas.get(String(g.id))).length);
+  if (!pendentes.length) storage.removeItem(prefixo + FOTOS_DA_FICHA);
+  else if (pendentes.length < guardadas.length) storage.setItem(prefixo + FOTOS_DA_FICHA, JSON.stringify(pendentes));
+  const porId = new Map(pendentes.map(g => [String(g.id), g]));
+  let mudou = false;
+  const novas = fichas.map(ficha => {
+    const g = porId.get(String(ficha?.id)), fotos = g ? falta(g, ficha) : [];
+    if (!fotos.length) return ficha;
+    mudou = true;
+    return { ...ficha, ...Object.fromEntries(fotos) };
+  });
+  return mudou ? novas : fichas;
+}
+function soNesteAparelho(nome, bruto, estado, prefixo, agora) {
+  let valor;
+  try { valor = JSON.parse(bruto); } catch { return null; }
+  if (!valor || typeof valor !== "object") return null;
+  const d = new Date(agora);
+  d.setDate(d.getDate() - DIAS_RECENTES);
+  if (nome === "historico") {
+    const corte = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const dias = Object.entries(valor).filter(([dia]) => dia >= corte);
+    return dias.length ? Object.fromEntries(dias) : null;
+  }
+  if (nome === "empresa") {
+    const logo = Object.entries(valor).filter(([, v]) => temFoto(v));
+    return logo.length ? Object.fromEntries(logo) : null;
+  }
+  // Rascunho do relato do dia: só existe aqui até finalizar o dia, e é texto de quem escreveu
+  if (nome === "_rascunhoRelato") return valor;
+  // Objeto por obra, um documento por obra na nuvem: fica o da obra que ela ainda não conhece
+  if (nome === "cronogramas") {
+    let vistas;
+    try { vistas = new Set(JSON.parse(estado[`${prefixo}_syncIds_cronogramas`]).map(String)); } catch { return null; }
+    const novas = Object.entries(valor).filter(([obraId, etapas]) => !vistas.has(obraId) && etapas?.length);
+    return novas.length ? Object.fromEntries(novas) : null;
+  }
+  if (!Array.isArray(valor)) return null;
+  let sobra;
+  if (nome === "fotosObras") {
+    sobra = valor.filter(f => String(f?.foto || "").startsWith("data:") && !f.fotoPath && !f.fotoUrl);
+  } else {
+    // A lista leva o nome da coleção LIDA: a equipe de campo lê trabalhadoresCampo e obrasCampo,
+    // e pedidos e RDOs dela levam a obra depois do "@".
+    const listas = Object.keys(estado).filter(k => [nome, `${nome}Campo`].some(n => k === `${prefixo}_syncIds_${n}` || k.startsWith(`${prefixo}_syncIds_${n}@`)));
+    // Sem lista, este aparelho nunca ouviu a nuvem sobre a coleção. Lançamento de obra fica na
+    // dúvida; cadastro e dinheiro saem, que é o que a revogação protege.
+    if (!listas.length && !LANCADO_NA_OBRA.has(nome)) return null;
+    const naNuvem = new Set();
+    for (const k of listas) { try { for (const id of JSON.parse(estado[k])) naNuvem.add(String(id)); } catch { /* lista ilegível não prova nada */ } }
+    sobra = valor.filter(x => x && x.id !== undefined && x.id !== null && (!naNuvem.has(String(x.id)) || (COM_FOTO.has(nome) && temFoto(x))
+      || (nome === "rdos" && (Number(x.atualizadoEm) || Number(x.ts) || 0) >= d.getTime())));
+  }
+  return sobra.length ? sobra : null;
+}
+
+/* Nunca lanca: e chamado no caminho que encerra a sessao, e falhar aqui nao pode
+   impedir o logout. Devolve o que deu para fazer. */
+export function revogarCacheDoAparelho({ empresaId, uid = null, tudo = false, storage = storagePadrao(), agora = () => Date.now() } = {}) {
+  let chaves = 0;
+  const guardadas = [];
+  try {
+    const prefixo = `${validarEmpresa(empresaId)}_`;
+    // tudo: a empresa foi excluída pelo dono; não sobra nada, nem o que não subiu.
+    storage.setItem(CHAVE_REVOGACAO_PENDENTE, JSON.stringify({ empresaId, uid: uid || null, em: agora(), ...(tudo ? { tudo: true } : {}) }));
+    const estado = lerChavesEmpresa(empresaId, storage);
+    for (const [chave, bruto] of Object.entries(estado)) {
+      const nome = chave.slice(prefixo.length);
+      if (!tudo && (nome.startsWith("_syncIds_") || nome === FOTOS_DA_FICHA)) continue; // só códigos: a 2ª parte ainda precisa deles
+      const sobra = tudo ? null : soNesteAparelho(nome, bruto, estado, prefixo, agora());
+      if (sobra) { storage.setItem(chave, JSON.stringify(sobra)); guardadas.push(nome); }
+      else { storage.removeItem(chave); chaves++; }
+      // Da Empresa sobra só o logotipo: com a marca de edição pendente ele subiria sozinho, no lugar da Empresa inteira
+      if (nome === "empresa") storage.removeItem(`${prefixo}_syncIds_pendentes_config`);
+      // Depois de tirar a lista: a guarda é menor do que ela, então cabe mesmo com a memória cheia
+      if (!tudo && nome === "trabalhadores") guardarFotosDaFicha(prefixo, lerListaDe(bruto), sobra, storage);
+    }
+  } catch { return { ok: false, chaves, guardadas, pendente: false }; }
+  // A sessao e o aparelho: o push token ficaria recebendo avisos da empresa
+  try { for (const c of ["_kmzero_sessao", "_kmzero_empresaId", "_kmzero_push_token"]) storage.removeItem(c); } catch {}
+  return { ok: true, chaves, guardadas, pendente: true };
+}
+
+/* A mesma pessoa voltou a ter acesso: a limpeza marcada antes não vale mais. Sem isto, a marca
+   ficava esperando e apagava, meses depois, o trabalho feito DEPOIS da readmissão. */
+export function descartarRevogacaoPendente(empresaId, uid, storage = storagePadrao()) {
+  const p = lerRevogacaoPendente(storage);
+  if (!p || !uid || p.empresaId !== empresaId || p.uid !== uid) return false;
+  try { storage.removeItem(CHAVE_REVOGACAO_PENDENTE); return true; } catch { return false; }
+}
+
+/* O Firestore confirmou que nada ficou na fila de envio: a segunda parte roda já na próxima abertura. */
+export function liberarCacheRevogado(empresaId, storage = storagePadrao()) {
+  const p = lerRevogacaoPendente(storage);
+  if (!p || p.empresaId !== empresaId) return false;
+  try { storage.setItem(CHAVE_REVOGACAO_PENDENTE, JSON.stringify({ ...p, filaVazia: true })); return true; } catch { return false; }
+}
+
+export function lerRevogacaoPendente(storage = storagePadrao()) {
+  try {
+    const bruto = storage.getItem(CHAVE_REVOGACAO_PENDENTE);
+    if (!bruto) return null;
+    const p = JSON.parse(bruto);
+    validarEmpresa(p.empresaId);
+    return p;
+  } catch { try { storage.removeItem(CHAVE_REVOGACAO_PENDENTE); } catch {} return null; }
+}
+
+/* Segunda parte: cache do Firestore e copias de permissao. Diferente de
+   concluirLimpezaPendente, nao exige copia confirmada (a razao esta acima) e NAO
+   trava a abertura: se houver sessao ativa ou outra aba, a marca fica para depois. */
+const CHAVE_TENTATIVA = "_kmzero_revogacao_tentada";
+export async function concluirRevogacaoPendente(opcoes = {}) {
+  const storage = opcoes.storage || storagePadrao();
+  const pendente = lerRevogacaoPendente(storage);
+  if (!pendente) return { ok: true, limpou: false };
+  // Depois do corte outra conta entrou aqui, nesta empresa ou em outra: o que está guardado agora é dela, e o cache do
+  // Firestore é um só. O que era da conta cortada saiu na primeira parte; o resto sai quando quem está aqui sair.
+  const dono = donoCacheLocal(pendente.empresaId, storage), aberta = storage.getItem("_kmzero_empresaId");
+  if ((dono && dono !== pendente.uid) || (aberta && aberta !== pendente.empresaId)) {
+    storage.removeItem(CHAVE_REVOGACAO_PENDENTE);
+    return { ok: true, limpou: false, motivo: "outra-conta" };
+  }
+  // Aparelho que não consegue limpar o cache (IndexedDB com defeito) pede recarga toda vez: uma tentativa por
+  // abertura, senão ele recarrega sem parar e ninguém chega à tela de entrada.
+  const sessao = opcoes.sessao || globalThis.sessionStorage;
+  try { if (sessao?.getItem(CHAVE_TENTATIVA)) return { ok: true, limpou: false, motivo: "ja-tentou" }; } catch { /* sem sessionStorage: segue */ }
+  const fb = opcoes.firebase || await import("../firebase.js");
+  // Entrar com outra conta antes de concluir: terminate(db) derrubaria a sessao nova
+  if (fb.usuarioAtual()) return { ok: true, limpou: false, motivo: "sessao-ativa" };
+  // Varre de novo: a sessao anterior (ou outra aba) pode ter regravado chaves depois da primeira parte. A conta dos
+  // dias de ponto e a do corte: quem reabre semanas depois nao pode perder o que ficou guardado.
+  const varrer = () => revogarCacheDoAparelho({ empresaId: pendente.empresaId, uid: pendente.uid, tudo: pendente.tudo === true, storage,
+    agora: () => (Number.isFinite(pendente.em) ? pendente.em : Date.now()) });
+  // Ha (ou pode haver) gravacao na fila de envio: apagar o cache agora apagaria ponto, pedido e RDO que so existem aqui
+  if (pendente.tudo !== true && pendente.filaVazia !== true && Date.now() - pendente.em < DIAS_DA_FILA * 864e5) {
+    varrer();
+    return { ok: true, limpou: false, motivo: "fila" };
+  }
+  const apagarAnexos = opcoes.apagarAnexos || (async id => (await import("./fileStore.js")).apagarBancoAnexos(id));
+  try {
+    await (opcoes.comTrava || comTravaExclusiva)(async () => {
+      await fb.limparCacheFirestoreParaSaida();
+      // Anexo de obra só existe no aparelho em que foi colocado (fileStore.js): não veio da
+      // empresa para esta pessoa, e num computador do escritório pode ser de outra. Fica.
+      if (pendente.tudo === true) await apagarAnexos(pendente.empresaId);
+      await (opcoes.apagarCopias || apagarCopiasPermissoes)(pendente.empresaId);
+      return { ok: true };
+    });
+  } catch (e) {
+    // Outra aba aberta, ou navegador sem Web Locks: a marca fica e tenta na proxima.
+    // recarregar: o terminate(db) ja passou e o SDK nao serve mais nesta pagina.
+    if (e?.recarregar === true) try { sessao.setItem(CHAVE_TENTATIVA, "1"); } catch { /* sem sessionStorage */ }
+    return { ok: false, limpou: false, recarregar: e?.recarregar === true, erro: e?.message || "Nao foi possivel limpar o cache deste aparelho.", motivo: "tentar-depois" };
+  }
+  varrer();
+  try { storage.removeItem(CHAVE_REVOGACAO_PENDENTE); } catch {}
+  return { ok: true, limpou: true, recarregar: true };
 }
 
 export async function concluirLimpezaPendente(opcoes = {}) {

@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from "firebase/auth";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, waitForPendingWrites, terminate, clearIndexedDbPersistence, doc, getDocFromServer } from "firebase/firestore";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, waitForPendingWrites, disableNetwork, enableNetwork, terminate, clearIndexedDbPersistence, doc, getDocFromServer } from "firebase/firestore";
 
 const firebaseConfig = {
      apiKey: "AIzaSyDzyxMJHHktgj8NLg4Rg_FaYv6KevBhtkE",
@@ -111,13 +111,29 @@ export function aguardarSessao() {
      });
 }
 
-export async function logoutFirebase() {
+/* cortado: o acesso foi desativado. O servidor recusaria o que ainda está na fila de envio, e o SDK joga fora o que é
+   recusado: para de enviar antes de sair. A fila é da conta, fica neste aparelho e sobe se a pessoa voltar a ter acesso.
+   filaVazia: true só com a confirmação de que não há nada esperando. */
+export async function logoutFirebase({ cortado = false } = {}) {
+     let filaVazia = false;
      try {
+            if (cortado) filaVazia = await pararFilaDeEnvio().catch(() => false);
             await signOut(auth);
-            return { ok: true };
+            return { ok: true, filaVazia };
      } catch (e) {
             return { ok: false, erro: e.message };
+     } finally {
+            // Depois de o Firestore trocar a fila da conta que saiu (ele fica sabendo logo em seguida): a tela de entrada precisa da rede
+            if (cortado) setTimeout(() => { enableNetwork(db).catch(() => {}); }, 0);
      }
+}
+async function pararFilaDeEnvio(esperaMs = 1000) {
+     const conta = auth.currentUser?.uid;
+     const prazo = () => new Promise(r => setTimeout(r, esperaMs, false));
+     await Promise.race([disableNetwork(db), prazo()]);
+     const vazia = await Promise.race([waitForPendingWrites(db).then(() => true), prazo()]);
+     // Outra aba já encerrou a sessão: a fila que se vê daqui não é mais a dela
+     return vazia && !!conta && auth.currentUser?.uid === conta;
 }
 
 /* Logout protegido usa a confirmação do servidor, não navigator.onLine (que só

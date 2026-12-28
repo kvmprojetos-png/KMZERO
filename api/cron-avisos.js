@@ -1,6 +1,7 @@
-/* GET /api/cron-avisos?etapa=tarde|noite — chamado pelo Cron do Vercel (vercel.json).
+/* GET /api/cron-avisos?etapa=virada|tarde|fechamento|noite — chamado pelo Cron do Vercel (vercel.json).
    O Vercel manda "Authorization: Bearer <CRON_SECRET>"; sem isso a rota recusa.
 
+   virada (~4h, todo dia): quem foi emprestado "apenas hoje" volta para a obra de casa. Não avisa ninguém.
    tarde (~16h, seg–sex): obra sem ponto hoje → lembrete para o encarregado da obra.
    noite (~19h, todo dia):
      • ponto ainda não lançado → gestores (lista das obras)
@@ -15,7 +16,9 @@ import { firebaseAdmin } from "./_lib/firebaseAdmin.js";
 import { enviarPush } from "./_lib/enviarAviso.js";
 import { isoNoFuso, somarDias, diasEntre, dataBR, dataBRAno, proximoPagamento, podeEnviarAviso } from "../src/lib/avisosRegras.js";
 import { feriadoEm } from "../src/utils.js";
+import { estimativaDoCiclo } from "../src/lib/custos.js";
 import {obrasComPontoPendente,pendenciasFechamento,publicarLembreteCampo} from './_lib/lembretesCampo.js';
+import { devolverEmprestados } from './_lib/emprestimoPessoal.js';
 
 const diaUtil = iso => {
   const dow = new Date(iso + "T12:00:00").getDay();
@@ -42,7 +45,7 @@ export default async function handler(req, res) {
   const ids = empresasCronConfiguradas(process.env.CRON_EMPRESA_IDS);
   if (!ids.length) return res.status(503).json({ erro: "Agendamento sem empresas habilitadas." });
   const etapa = req.query?.etapa || 'noite';
-  if (!['tarde','fechamento','noite'].includes(etapa)) return res.status(400).json({erro:'Etapa inválida.'});
+  if (!['virada','tarde','fechamento','noite'].includes(etapa)) return res.status(400).json({erro:'Etapa inválida.'});
   let admin;
   try { admin = firebaseAdmin(); }
   catch (err) {
@@ -65,6 +68,7 @@ export async function verificarEmpresa(db, mensageiro, empresaId, etapa, hoje) {
   const ler = async nome => (await base.collection(nome).get()).docs.map(d => d.data());
   const [obras, trabalhadores] = await Promise.all([ler("obras"), ler("trabalhadores")]);
   if (!obras.length && !trabalhadores.length) return { pulada: "sem dados" };
+  if (etapa === 'virada') return { devolvidos: (await devolverEmprestados(db, base, trabalhadores, hoje)).length };
 
   const enviados = [];
   let seq = 0;
@@ -132,13 +136,12 @@ export async function verificarEmpresa(db, mensageiro, empresaId, etapa, hoje) {
   if (pagar.length && !jaFoi.has(chaveFolha)) {
     const ini = pagar.reduce((m, x) => (x.ciclo.inicio < m ? x.ciclo.inicio : m), proxUtil);
     const pres = (await base.collection("presencas").where("data", ">=", ini).where("data", "<=", proxUtil).get()).docs.map(d => d.data());
-    const dias = (t, c) => pres.filter(p => String(p.trabId) === String(t.id) && p.data >= c.inicio && p.data <= c.data)
-      .reduce((s, p) => s + (p.status === "Presente" ? 1 : p.status === "Meia" ? 0.5 : 0), 0);
+    const pontoDe = new Map(pres.map(p => [`${p.trabId}_${p.data}`, p.status]));
     const grupos = {};
     let total = 0;
     pagar.forEach(({ t, ciclo }) => {
       const nome = t.tipoFolha === "mensal" ? "Mensalistas" : t.equipe ? `Equipe ${t.equipe}` : "Sem equipe";
-      const valor = dias(t, ciclo) * (parseFloat(t.diaria) || 0);
+      const valor = estimativaDoCiclo(t, ciclo, iso => pontoDe.get(`${t.id}_${iso}`)); // salário fixo saía como R$ 0,00
       grupos[nome] = grupos[nome] || { n: 0, valor: 0, data: ciclo.data };
       grupos[nome].n++; grupos[nome].valor += valor; total += valor;
     });
@@ -146,8 +149,8 @@ export async function verificarEmpresa(db, mensageiro, empresaId, etapa, hoje) {
     await criar({
       tipo: "folha",
       titulo: `💰 ${quando} tem pagamento — ≈ ${reais(total)}`,
-      texto: Object.entries(grupos).map(([g, x]) => `• ${g}: ${x.n} pessoa${x.n > 1 ? "s" : ""} (${dataBR(x.data)}) ≈ ${reais(x.valor)}`).join("\n") + "\nEstimativa pelas diárias lançadas, antes de vales.",
-      para: { tipo: "area", area: "equipe" }, navegarPara: "folha",
+      texto: Object.entries(grupos).map(([g, x]) => `• ${g}: ${x.n} pessoa${x.n > 1 ? "s" : ""} (${dataBR(x.data)}) ≈ ${reais(x.valor)}`).join("\n") + "\nEstimativa pelo ponto lançado e pelos salários fixos, antes de vales e hora extra.",
+      para: { tipo: "area", area: "equipe" }, navegarPara: "folha_quinzenal",
     });
     await marcar(chaveFolha);
   }

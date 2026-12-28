@@ -1,6 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, createContext, useContext } from "react";
 import { useModoEscritorio } from "../lib/useLargura.js";
-import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T } from "../theme.js";
+import { useTemaResolvido } from "../lib/useTema.js";
+import { tom } from "../lib/cor.js";
+import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, DISPLAY_FONT, labelS, inputS, dateS, selS, bigBtn, css, T } from "../theme.js";
+import { BotaoTutorial } from "./PlayerTutorial.jsx";
 
 /* ── Modo escritório ──
    O KMZeroApp fornece { tela } quando o gestor está em tela larga e fora das telas de
@@ -13,9 +16,38 @@ export const useEscritorio = () => useContext(EscritorioContext);
 // Dentro de um Modal o Btn continua 100% mesmo no escritório (o modal é estreito)
 export const ModalContext = createContext(false);
 
-export const Badge = ({ label, color, small }) => (
-  <span style={{ background: color, color: "#fff", borderRadius: 20, padding: small ? "3px 9px" : "5px 13px", fontSize: small ? 11 : 13, fontWeight: 700, whiteSpace: "nowrap" }}>{label}</span>
+/* Etiqueta de estado. A tela passa a cor de IDENTIDADE (verde "Ativa", vermelho
+   "Negado") e aqui ela vira um trio tonal: campo lavado, fio discreto e letra na
+   mesma cor com contraste conferido (>= 4,5:1) no tema atual. Bloco saturado só
+   onde a cor É o conteúdo — por isso `solido` existe, mas é exceção. */
+/* ─── Ícones de linha (herdam currentColor; sem emoji colorido) ─── */
+const svgBase = (tam) => ({ width: tam, height: tam, viewBox: "0 0 24 24", fill: "none",
+  stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round", strokeLinejoin: "round",
+  style: { display: "inline-block", verticalAlign: "-0.18em", flex: "none" }, "aria-hidden": true });
+
+export const IconeLapis = ({ tam = 16 }) => (
+  <svg {...svgBase(tam)}>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+  </svg>
 );
+
+export const IconeLixeira = ({ tam = 16 }) => (
+  <svg {...svgBase(tam)}>
+    <path d="M3 6h18" />
+    <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+    <path d="M10 11v6M14 11v6" />
+  </svg>
+);
+
+export const Badge = ({ label, color, small, solido }) => {
+  const escuro = useTemaResolvido() === "escuro";
+  const t = tom(color || "#767b81", escuro);
+  const base = { borderRadius: 999, padding: small ? "3px 10px" : "5px 13px", fontSize: small ? 11 : 12.5, fontWeight: 600, whiteSpace: "nowrap", letterSpacing: "0.01em", display: "inline-block", lineHeight: 1.45 };
+  if (solido) return <span style={{ ...base, background: color, color: "#fff", fontWeight: 700 }}>{label}</span>;
+  return <span style={{ ...base, background: t.fundo, border: `1px solid ${t.borda}`, color: t.texto }}>{label}</span>;
+};
 
 export const Btn = ({ label, color = NAVY, text = "#fff", onClick, disabled, style: sx, danger, ...rest }) => {
   const escritorio = !!useEscritorio();
@@ -125,7 +157,7 @@ export function AvatarUsuario({ usuario, tamanho = 34, anel = GOLD }) {
     // no-referrer: as fotos do Google (lh3.googleusercontent.com) às vezes recusam com referrer de outro site
     return <img src={usuario.foto} alt="" referrerPolicy="no-referrer" onError={() => setSemFoto(true)} style={{ ...base, objectFit: "cover", background: T.superficie }} />;
   }
-  return <div aria-hidden="true" style={{ ...base, background: GOLD, color: NAVY, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, fontSize: Math.round(tamanho * 0.4) }}>{iniciais || "?"}</div>;
+  return <div aria-hidden="true" style={{ ...base, background: GOLD, color: NAVY, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: Math.round(tamanho * 0.4) }}>{iniciais || "?"}</div>;
 }
 
 // Pessoa logada no cabeçalho: no celular só a foto; no escritório foto + nome + cargo
@@ -153,21 +185,116 @@ export function UsuarioLogado({ compacto }) {
     : <div title={titulo} aria-label={`Conectado como ${u.nome}`} style={estilo}>{conteudo}</div>;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   PEÇAS DE GRÁFICO — mesma anatomia em toda tela
+   Regras que valem para todas: marca fina (barra ≤ 18–24 px, ponta arredondada
+   de 4 px, base reta), grade só no sentido que ajuda a ler, eixo sem linha,
+   número e rótulo em tinta de texto (nunca na cor da série) e legenda sempre
+   que houver 2 séries ou mais. Cor nunca é o único sinal.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Moldura de um gráfico: título, subtítulo e corpo. */
+export function CartaoGrafico({ titulo, sub, acao, children, style: sx }) {
+  return (
+    <section style={{ background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 14, padding: 16, marginBottom: 12, boxShadow: T.sombra, ...(sx || {}) }}>
+      <header style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 14 }}>
+        <h3 style={{ margin: 0, fontFamily: DISPLAY_FONT, fontSize: 15, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo }}>{titulo}</h3>
+        {sub && <span style={{ fontSize: 12, color: T.texto3, fontWeight: 500 }}>{sub}</span>}
+        {acao && <span style={{ marginLeft: "auto" }}>{acao}</span>}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+/* Legenda: quadradinho da cor + nome. Obrigatória a partir de 2 séries. */
+export function LegendaSeries({ itens }) {
+  return (
+    <ul style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", listStyle: "none", margin: "0 0 12px", padding: 0 }}>
+      {itens.map(i => (
+        <li key={i.rotulo} style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12, fontWeight: 600, color: T.texto2 }}>
+          <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: i.cor, flexShrink: 0 }} />
+          {i.rotulo}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* Balão do Recharts com a superfície e a borda do tema. */
+export function dicaGrafico(paleta) {
+  return {
+    cursor: { fill: paleta.grade, fillOpacity: 0.45 },
+    contentStyle: { background: paleta.superficie, border: `1px solid ${paleta.borda}`, borderRadius: 10, boxShadow: "0 8px 24px rgba(0,0,0,0.12)", fontSize: 12 },
+    labelStyle: { color: paleta.texto, fontWeight: 700, marginBottom: 4 },
+    itemStyle: { color: paleta.texto2, padding: 0 },
+  };
+}
+
+/* Parte-do-todo com até 6 partes: uma barra de 28 px dividida em blocos, com
+   2 px de superfície entre eles, e embaixo a lista com nome, número e fatia.
+   Substitui a rosca: comparar fatias de pizza a olho não funciona. */
+export function BarraSegmentada({ partes, formatar }) {
+  const total = partes.reduce((s, p) => s + p.value, 0) || 1;
+  return (
+    <div>
+      <div role="img" aria-label={partes.map(p => `${p.name}: ${formatar ? formatar(p.value) : p.value}`).join(", ")}
+           style={{ display: "flex", gap: 2, height: 28, borderRadius: 6, overflow: "hidden", marginBottom: 14 }}>
+        {partes.map(p => (
+          <div key={p.name} style={{ width: `${(p.value / total) * 100}%`, background: p.color, borderRadius: 4 }} />
+        ))}
+      </div>
+      <ul style={{ display: "grid", gap: 8, listStyle: "none", margin: 0, padding: 0 }}>
+        {partes.map(p => (
+          <li key={p.name} style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 13 }}>
+            <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: p.color, flexShrink: 0 }} />
+            <span style={{ color: T.texto2, fontWeight: 600 }}>{p.name}</span>
+            <span style={{ marginLeft: "auto", color: T.titulo, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{formatar ? formatar(p.value) : p.value}</span>
+            <span style={{ color: T.texto3, fontVariantNumeric: "tabular-nums", minWidth: 42, textAlign: "right" }}>
+              {Math.round((p.value / total) * 100)}%
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/* ── AnelMarineli — símbolo da casa: arco verde + arco vermelho e o M ao centro ──
+   Vem do kit de marca (01. Logotipos / marineli-systems-simbolo). Inline em SVG para
+   herdar a cor do M conforme o fundo (branco no escuro, grafite no claro). */
+export function AnelMarineli({ tamanho = 28, corM = "#fff", titulo = "" }) {
+  return (
+    <svg width={tamanho} height={tamanho} viewBox="0 0 120 120" role={titulo ? "img" : undefined} aria-hidden={titulo ? undefined : true} aria-label={titulo || undefined} style={{ display: "block", flexShrink: 0 }}>
+      {titulo && <title>{titulo}</title>}
+      <circle cx="60" cy="60" r="50" fill="none" stroke={GOLD} strokeWidth="10" strokeDasharray="130 184.16" transform="rotate(115 60 60)" />
+      <circle cx="60" cy="60" r="50" fill="none" stroke={RED} strokeWidth="10" strokeDasharray="130 184.16" transform="rotate(295 60 60)" />
+      <path d="M38 82 V40 L60 62 L82 40 V82" fill="none" stroke={corM} strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 /* ── LogoKM — lockup único da marca (vitrine, splash, login, menu, rodapé) ──
-   KM na cor passada + ZERO em ouro, Barlow 800 (cai em Inter 900 se a fonte não
-   estiver em cache), sem emoji e sem itálico. `tamanho` é o corpo do lockup em px;
-   a tagline "GESTÃO DE OBRAS" escala junto. Os usos antigos (KMHeader/KMFooter)
-   migram para cá nas fases seguintes. */
-export function LogoKM({ tamanho = 24, tagline = true, cor = "#fff", style: sx }) {
+   Anel Marineli + KM na cor passada + ZERO em verde, Montserrat 800 (cai em Inter 900
+   se a fonte não estiver em cache), sem emoji e sem itálico. `tamanho` é o corpo do
+   lockup em px; o anel e a tagline "GESTÃO DE OBRAS" escalam junto. Com `casa`, assina
+   "by Marineli Systems" embaixo. */
+export function LogoKM({ tamanho = 24, tagline = true, casa = false, anel = true, cor = "#fff", style: sx }) {
   const tamTag = Math.max(7, Math.round(tamanho * 0.36));
   return (
-    <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1, ...(sx || {}) }}>
-      <span aria-label="KMZERO" style={{ fontFamily: "Barlow, Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial", fontSize: tamanho, fontWeight: 800, letterSpacing: "-0.03em", whiteSpace: "nowrap" }}>
-        <span style={{ color: cor }}>KM</span><span style={{ color: GOLD }}>ZERO</span>
+    <span style={{ display: "inline-flex", alignItems: "center", gap: Math.round(tamanho * 0.42), lineHeight: 1, ...(sx || {}) }}>
+      {anel && <AnelMarineli tamanho={Math.round(tamanho * 1.45)} corM={cor} />}
+      <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", lineHeight: 1 }}>
+        <span aria-label="KMZERO" style={{ fontFamily: "Montserrat, Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial", fontSize: tamanho, fontWeight: 800, letterSpacing: "-0.03em", whiteSpace: "nowrap" }}>
+          <span style={{ color: cor }}>KM</span><span style={{ color: GOLD }}>ZERO</span>
+        </span>
+        {tagline && (
+          <span style={{ fontFamily: "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial", fontSize: tamTag, fontWeight: 700, textTransform: "uppercase", letterSpacing: 3, color: "rgba(255,255,255,0.55)", marginTop: Math.round(tamanho * 0.18), whiteSpace: "nowrap" }}>GESTÃO DE OBRAS</span>
+        )}
+        {casa && (
+          <span style={{ fontFamily: "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial", fontSize: Math.max(7, Math.round(tamanho * 0.3)), fontWeight: 600, textTransform: "uppercase", letterSpacing: 1.5, color: "rgba(255,255,255,0.40)", marginTop: Math.round(tamanho * 0.22), whiteSpace: "nowrap" }}>by Marineli Systems</span>
+        )}
       </span>
-      {tagline && (
-        <span style={{ fontFamily: "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial", fontSize: tamTag, fontWeight: 700, textTransform: "uppercase", letterSpacing: 3, color: "rgba(255,255,255,0.55)", marginTop: Math.round(tamanho * 0.18), whiteSpace: "nowrap" }}>GESTÃO DE OBRAS</span>
-      )}
     </span>
   );
 }
@@ -190,8 +317,9 @@ export function KMHeader({ title, sub, onBack, right, voltar }) {
           </button>
         )}
         <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", padding: "10px 0" }}>
-          {title && <div style={{ fontSize: 20, fontWeight: 700, color: "#fff", lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>}
+          {title && <div style={{ fontFamily: DISPLAY_FONT, fontSize: 20, fontWeight: 700, letterSpacing: "-0.01em", color: "#fff", lineHeight: 1.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>}
           {sub   && <div style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", lineHeight: 1.2, minWidth: 0 }}>{sub}</div>}
+          <span style={{ alignSelf: "center", display: "inline-flex", marginLeft: -4 }}><BotaoTutorial /></span>
         </div>
         {right && <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>{right}</div>}
       </div>
@@ -230,7 +358,7 @@ export function KMHeader({ title, sub, onBack, right, voltar }) {
           </button>
         )}
           <div style={{ flex: 1, minWidth: 0 }}>
-          <div><span style={{ fontWeight: 900, fontSize: 22, color: "#fff", letterSpacing: -1 }}>KM</span><span style={{ fontWeight: 900, fontSize: 22, color: GOLD, letterSpacing: -1 }}>ZERO</span></div>
+          <div><span style={{ fontWeight: 800, fontSize: 22, color: "#fff", letterSpacing: -1 }}>KM</span><span style={{ fontWeight: 800, fontSize: 22, color: GOLD, letterSpacing: -1 }}>ZERO</span></div>
           <div style={{ fontSize: 9, color: "rgba(255,255,255,0.5)", letterSpacing: 2.5, marginTop: -2 }}>GESTÃO DE OBRAS</div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
@@ -239,9 +367,12 @@ export function KMHeader({ title, sub, onBack, right, voltar }) {
         </div>
       </div>
       {(title || sub) && (
-        <div style={{ paddingTop: 8, paddingBottom: 10 }}>
-          {title && <div style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>{title}</div>}
-          {sub   && <div style={{ fontSize: 12, color: "rgba(255,255,255,0.65)", marginTop: 1 }}>{sub}</div>}
+        <div style={{ paddingTop: 8, paddingBottom: 10, display: "flex", alignItems: "center", gap: 6 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {title && <div style={{ fontSize: 18, fontWeight: 700, color: "#fff" }}>{title}</div>}
+            {sub   && <div style={{ fontSize: 12, color: "rgba(255,255,255,0.65)", marginTop: 1 }}>{sub}</div>}
+          </div>
+          <BotaoTutorial grande />
         </div>
       )}
     </div>
@@ -263,8 +394,8 @@ export function KMFooter() {
   if (useEscritorio()) return null;
   return (
     <div style={{ background: `linear-gradient(180deg,${NAVY2} 0%,${NAVY} 100%)`, padding: "10px 0", paddingBottom: "max(10px, env(safe-area-inset-bottom, 10px))", textAlign: "center", flexShrink: 0 }}>
-      <span style={{ fontWeight: 900, fontSize: 16, color: "#fff", letterSpacing: -0.5 }}>KM</span>
-      <span style={{ fontWeight: 900, fontSize: 16, color: GOLD, letterSpacing: -0.5 }}>ZERO</span>
+      <span style={{ fontWeight: 800, fontSize: 16, color: "#fff", letterSpacing: -0.5 }}>KM</span>
+      <span style={{ fontWeight: 800, fontSize: 16, color: GOLD, letterSpacing: -0.5 }}>ZERO</span>
       <div style={{ fontSize: 8, color: "rgba(255,255,255,0.45)", letterSpacing: 2, marginTop: -1 }}>GESTÃO DE OBRAS</div>
       <a
         href="https://instagram.com/km_engenharias"
@@ -343,6 +474,13 @@ export function FotoViewer({ src, legenda, onClose }) {
 }
 
 export function Modal({ show, title, children, onClose }) {
+  // Esc fecha: é o que todo mundo tenta primeiro, e sem isso só resta o ✕ ou o fundo.
+  useEffect(() => {
+    if (!show || !onClose) return;
+    const aoTeclar = (e) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [show, onClose]);
   if (!show) return null;
   return (
     // ModalContext: o Btn lá dentro fica 100% mesmo no escritório (ver Btn)
@@ -352,7 +490,7 @@ export function Modal({ show, title, children, onClose }) {
       <div onClick={e => e.stopPropagation()} style={{ background: T.superficie3, borderRadius: 20, padding: 20, width: "100%", maxWidth: 400, maxHeight: "85vh", overflowY: "auto", boxShadow: T.sombra2, WebkitOverflowScrolling: "touch" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, position: "sticky", top: -20, background: T.superficie3, padding: "16px 0 12px 0", marginTop: -20, borderBottom: `1px solid ${T.borda}`, zIndex: 1 }}>
           <div style={{ fontWeight: 800, color: T.titulo, fontSize: 16 }}>{title}</div>
-          <button type="button" onClick={onClose} style={{ background: T.superficie2, border: "none", fontSize: 18, cursor: "pointer", color: T.texto2, width: 32, height: 32, borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800 }}>✕</button>
+          <button type="button" onClick={onClose} aria-label="Fechar" title="Fechar" style={{ background: T.superficie2, border: "none", fontSize: 18, cursor: "pointer", color: T.texto2, width: 32, height: 32, borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800 }}>✕</button>
         </div>
         <div style={{ paddingTop: 4 }}>
           {children}
@@ -425,7 +563,7 @@ export function confirmar(mensagem, onConfirm) {
     <div style="font-size:14px;color:var(--km-texto);margin-bottom:18px;line-height:1.5;white-space:pre-line;font-weight:500;">${String(mensagem).replace(/</g, "&lt;")}</div>
     <div style="display:flex;gap:8px;">
       <button id="km-cnf-no" type="button" style="flex:1;padding:14px;background:var(--km-superficie2);color:var(--km-texto);border:none;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer;touch-action:manipulation;">Cancelar</button>
-      <button id="km-cnf-yes" type="button" style="flex:1;padding:14px;background:#d63b3b;color:#fff;border:none;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;touch-action:manipulation;">Confirmar</button>
+      <button id="km-cnf-yes" type="button" style="flex:1;padding:14px;background:#ce2b37;color:#fff;border:none;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;touch-action:manipulation;">Confirmar</button>
     </div>
   `;
   overlay.appendChild(card);
@@ -460,7 +598,7 @@ export function Assinatura({ valor, onChange, label = "Assine abaixo" }) {
     ctx.scale(2, 2);
     ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
-    ctx.strokeStyle = "#0f2151";
+    ctx.strokeStyle = "#1b1b1b";
     if (valor) {
       const img = new Image();
       img.onload = () => ctx.drawImage(img, 0, 0, canvas.offsetWidth, canvas.offsetHeight);
@@ -510,8 +648,8 @@ export function Assinatura({ valor, onChange, label = "Assine abaixo" }) {
     <div>
       <label style={labelS}>{label}</label>
       {/* Papel da assinatura: fixo claro nos dois temas — o canvas é transparente e a tinta navy
-          (#0f2151) sumiria sobre superfície escura; o PNG exportado também é lido sobre branco */}
-      <div style={{ background: "#f9fafb", border: "1.5px dashed #c5d0e5", borderRadius: 10, position: "relative" }}>
+          (#1b1b1b) sumiria sobre superfície escura; o PNG exportado também é lido sobre branco */}
+      <div style={{ background: "#f5f5f2", border: "1.5px dashed #c9c9c3", borderRadius: 10, position: "relative" }}>
         <canvas
           ref={setupCanvas}
           onMouseDown={start} onMouseMove={move} onMouseUp={end} onMouseLeave={end}
@@ -520,7 +658,7 @@ export function Assinatura({ valor, onChange, label = "Assine abaixo" }) {
         />
         {!valor && !desenhando && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#bbb", fontSize: 13, pointerEvents: "none" }}>✍️ Assine aqui com o dedo ou mouse</div>}
       </div>
-      <button onClick={limpar} style={{ background: "none", border: "none", color: BLUE, fontSize: 12, cursor: "pointer", marginTop: 4, fontWeight: 600 }}>🗑️ Limpar</button>
+      <button onClick={limpar} style={{ background: "none", border: "none", color: T.acento, fontSize: 12, cursor: "pointer", marginTop: 4, fontWeight: 600 }}><IconeLixeira tam={14} /> Limpar</button>
     </div>
   );
 }

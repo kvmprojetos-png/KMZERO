@@ -59,7 +59,7 @@ export function TelaSeguranca({empresaId,dono,demo,onBack}) {
         <Btn label={ocupado ? 'Processando…' : 'Criar cópia privada de segurança'} color={NAVY} disabled={ocupado || !servidorPronto} onClick={backup}/>
         {status?.backup?.verificado && <Btn label="Concluir proteção dos dados antigos" color={GREEN} disabled={ocupado || !servidorPronto} onClick={migrar}/>}
         {progresso && <p role="status">{progresso}</p>}
-        {erro && <p role="alert" style={{color:T.erroTexto || '#b42318'}}>{erro}</p>}
+        {erro && <p role="alert" style={{color:T.erroTexto || '#b3202c'}}>{erro}</p>}
         {!servidorPronto && !conferindo && <Btn label="Conferir serviço novamente" color={NAVY} disabled={ocupado} onClick={()=>setConsulta(v=>v+1)}/>}
       </>}
       <p>Ao sair em um aparelho compartilhado, use a opção de guardar uma cópia e limpar os dados locais. A autenticação em duas etapas da hospedagem deve ser configurada com o autenticador do proprietário.</p>

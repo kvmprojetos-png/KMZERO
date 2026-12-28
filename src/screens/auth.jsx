@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useContext } from "react";
 import { entrarComGoogle, logoutFirebase } from "../firebase.js";
 import { NAVY, GOLD, GREEN, RED, BLUE, LIGHT, labelS, inputS, selS, T, ESCURO, DEFAULT_FONT, DISPLAY_FONT } from "../theme.js";
 import { criarConvite, removerConvite, atualizarPerfilNuvem, definirAcessoAtivo, resumoEmpresaParaTroca } from "../lib/store.js";
-import { Btn, KMHeader, KMFooter, Modal, LogoKM, AvatarUsuario } from "../components/ui.jsx";
+import { Btn, KMHeader, KMFooter, Modal, LogoKM, AvatarUsuario, IconeLapis } from "../components/ui.jsx";
 import { Icone } from "../components/Icones.jsx";
+import { TutorialContext } from "../components/PlayerTutorial.jsx";
 import { OrbeEntrada } from "../components/OrbeEntrada.jsx";
 import { normId } from "../lib/ids.js";
 import { useTema, OPCOES_TEMA } from "../lib/useTema.js";
@@ -31,14 +32,14 @@ const ARGUMENTOS = [
 /* CSS da entrada numa constante de módulo, injetada UMA vez no <head> (como o menu).
    Cores fixas de propósito: a entrada é sempre escura, não segue o tema. */
 const CSS_ENTRADA = `
-.km-entrada-tela { position: relative; flex: 1; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow: hidden; color: ${ESCURO.texto}; background: radial-gradient(ellipse at 18% 35%, #102843 0%, #080f1d 48%, #060b14 100%); }
-.km-entrada-tela::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(120deg, transparent 55%, #bfa16a07); }
-.km-entrada-tela::after { content: ""; position: absolute; bottom: -200px; right: -180px; width: 620px; height: 520px; pointer-events: none; background: radial-gradient(closest-side, #7b66371c, transparent); }
+.km-entrada-tela { position: relative; flex: 1; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow: hidden; color: ${ESCURO.texto}; background: radial-gradient(ellipse at 18% 35%, #2a2f33 0%, #121417 48%, #0b0d0f 100%); }
+.km-entrada-tela::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(120deg, transparent 55%, #b4b4ae07); }
+.km-entrada-tela::after { content: ""; position: absolute; bottom: -200px; right: -180px; width: 620px; height: 520px; pointer-events: none; background: radial-gradient(closest-side, #555b611c, transparent); }
 .km-entrada-miolo { position: relative; z-index: 1; flex: 1; display: flex; flex-direction: column; }
 .km-entrada-coluna { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 28px 16px 12px; }
 .km-entrada-painel { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; box-sizing: border-box; padding: 48px 40px 32px; display: grid; grid-template-columns: 58fr 42fr; gap: 56px; align-items: center; }
 .km-entrada-painel > * { min-width: 0; }
-.km-entrada-cartao { width: 100%; max-width: 420px; box-sizing: border-box; background: linear-gradient(145deg, #162538eb, #0c1523f5); border: 1px solid #adc5e329; border-radius: 20px; padding: 24px 20px; box-shadow: 0 24px 80px #0005; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.km-entrada-cartao { width: 100%; max-width: 420px; box-sizing: border-box; background: linear-gradient(145deg, #232528eb, #121417f5); border: 1px solid #c9c9c329; border-radius: 20px; padding: 24px 20px; box-shadow: 0 24px 80px #0005; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
 .km-entrada-painel .km-entrada-cartao { padding: 28px; }
 .km-entrada-titulo { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; color: ${ESCURO.texto}; }
 .km-entrada-sub { margin: 6px 0 18px; font-size: 13px; line-height: 1.55; color: ${ESCURO.texto2}; }
@@ -59,15 +60,15 @@ const CSS_ENTRADA = `
 .km-entrada-rodape a:hover { color: ${ESCURO.texto}; border-bottom-color: ${ESCURO.texto}; }
 .km-entrada-link { display: inline-block; background: none; border: none; padding: 4px 0; font-family: inherit; font-size: 12px; color: ${ESCURO.texto2}; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .km-entrada-link:hover { color: ${ESCURO.texto}; }
-.km-entrada-google { width: 100%; min-height: 48px; border: none; border-radius: 12px; background: #fff; color: #1f1f1f; font-family: inherit; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.25); transition: transform 120ms ease, box-shadow 120ms ease; }
+.km-entrada-google { width: 100%; min-height: 48px; border: none; border-radius: 12px; background: #fff; color: #1b1b1b; font-family: inherit; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.25); transition: transform 120ms ease, box-shadow 120ms ease; }
 .km-entrada-google:hover:not(:disabled) { box-shadow: 0 6px 18px rgba(0,0,0,0.35); transform: translateY(-1px); }
 .km-entrada-google:disabled { cursor: default; opacity: 0.88; }
 .km-entrada-google:focus-visible, .km-entrada-btn:focus-visible, .km-entrada-link:focus-visible, .km-entrada-input:focus-visible, .km-entrada-secao:focus-visible, .km-entrada-copia:focus-visible { outline: 2px solid ${GOLD}; outline-offset: 2px; }
-.km-entrada-spinner { width: 16px; height: 16px; flex: none; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(31,31,31,0.2); border-top-color: #1f1f1f; animation: kmEntradaGira 0.8s linear infinite; }
+.km-entrada-spinner { width: 16px; height: 16px; flex: none; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(31,31,31,0.2); border-top-color: #1b1b1b; animation: kmEntradaGira 0.8s linear infinite; }
 .km-entrada-btn { width: 100%; min-height: 48px; box-sizing: border-box; border-radius: 12px; padding: 10px 16px; font-family: inherit; font-size: 14px; font-weight: 700; line-height: 1.3; text-align: center; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; transition: background 120ms ease, border-color 120ms ease, color 120ms ease; }
 .km-entrada-btn + .km-entrada-btn { margin-top: 10px; }
 .km-entrada-btn-ouro { background: ${GOLD}; color: ${NAVY}; border: none; font-weight: 800; }
-.km-entrada-btn-ouro:hover:not(:disabled) { background: #ffc554; }
+.km-entrada-btn-ouro:hover:not(:disabled) { background: #e8b461; }
 .km-entrada-btn-contorno { background: transparent; color: ${ESCURO.texto}; border: 1.5px solid rgba(255,255,255,0.35); }
 .km-entrada-btn-contorno:hover:not(:disabled) { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.6); }
 .km-entrada-btn-texto { background: transparent; border: none; color: ${ESCURO.texto2}; min-height: 40px; font-weight: 600; }
@@ -76,9 +77,9 @@ const CSS_ENTRADA = `
 .km-entrada-btn-mini { width: auto; min-height: 32px; font-size: 12px; padding: 6px 12px; border-radius: 8px; }
 .km-entrada-btn-mini + .km-entrada-btn-mini { margin-top: 0; }
 .km-entrada-aviso { border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.55; margin-top: 14px; border: 1px solid; }
-.km-entrada-aviso[data-tom="erro"] { background: rgba(239,71,111,0.14); border-color: rgba(239,71,111,0.45); color: #ffc2d1; }
-.km-entrada-aviso[data-tom="aviso"] { background: rgba(255,159,28,0.14); border-color: rgba(255,159,28,0.5); color: #ffd9a8; }
-.km-entrada-aviso[data-tom="info"] { background: rgba(11,114,133,0.3); border-color: rgba(63,193,214,0.45); color: #d5f3f8; }
+.km-entrada-aviso[data-tom="erro"] { background: rgba(206,43,55,0.14); border-color: rgba(206,43,55,0.45); color: #f3c4c8; }
+.km-entrada-aviso[data-tom="aviso"] { background: rgba(255,159,28,0.14); border-color: rgba(255,159,28,0.5); color: #efd9a8; }
+.km-entrada-aviso[data-tom="info"] { background: rgba(11,114,133,0.3); border-color: rgba(63,193,214,0.45); color: #eaf7ef; }
 .km-entrada-aviso code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; background: rgba(0,0,0,0.25); padding: 2px 6px; border-radius: 6px; white-space: nowrap; }
 .km-entrada-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .km-entrada-aviso .km-entrada-btn-contorno { color: #fff; border-color: rgba(255,255,255,0.4); }
@@ -88,7 +89,7 @@ const CSS_ENTRADA = `
 .km-entrada-label { display: block; font-size: 12px; font-weight: 600; color: rgba(247,251,252,0.78); margin-bottom: 6px; }
 .km-entrada-input { width: 100%; box-sizing: border-box; min-height: 46px; padding: 12px 14px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: ${ESCURO.texto}; font-family: inherit; font-size: 15px; margin-bottom: 12px; outline: none; }
 .km-entrada-input::placeholder { color: rgba(247,251,252,0.45); }
-.km-entrada-input:focus { border-color: rgba(255,184,48,0.7); background: rgba(255,255,255,0.1); }
+.km-entrada-input:focus { border-color: rgba(0,146,70,0.7); background: rgba(255,255,255,0.1); }
 .km-entrada-secao { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: transparent; border: none; border-top: 1px solid ${ESCURO.borda}; color: rgba(247,251,252,0.78); font-family: inherit; font-size: 13px; font-weight: 700; padding: 12px 0; margin: 4px 0 6px; cursor: pointer; text-align: left; }
 .km-entrada-secao:hover { color: ${ESCURO.texto}; }
 .km-entrada-secao-corpo { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 150ms ease; }
@@ -102,7 +103,7 @@ const CSS_ENTRADA = `
 .km-entrada-diag-nota { font-size: 12px; line-height: 1.5; color: ${ESCURO.texto2}; margin: 6px 0 12px; }
 .km-entrada-diag .km-entrada-acoes { margin-top: 10px; }
 .km-entrada-copia { display: block; width: 100%; box-sizing: border-box; margin-top: 10px; min-height: 120px; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.25); background: rgba(0,0,0,0.3); color: ${ESCURO.texto}; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; line-height: 1.5; resize: none; }
-.km-entrada-copia-nota { font-size: 11px; color: #ffd9a8; margin-top: 6px; }
+.km-entrada-copia-nota { font-size: 11px; color: #efd9a8; margin-top: 6px; }
 .km-entrada-embutido { margin: 0 0 14px; }
 .km-entrada-embutido b { color: #fff; }
 .km-entrada-separador { border-top: 1px solid ${ESCURO.borda}; margin: 18px 0 14px; padding-top: 14px; font-size: 12px; line-height: 1.55; color: ${ESCURO.texto2}; }
@@ -458,6 +459,7 @@ export function DiagnosticoEntrada({ email = "", codigo = "", mensagem = "", not
    convite pendente ou primeiro acesso.
 ════════════════════════════════════════════════════════════════════════ */
 export function TelaEntrar({ onGoogle, erroInicial = "" }) {
+  const ajudaEmVideo = useContext(TutorialContext);
   const [carregando, setCarregando] = useState(false);
   const [aviso, setAviso] = useState(() => normalizarAviso(erroInicial));
   const [semInternet, setSemInternet] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
@@ -517,6 +519,7 @@ export function TelaEntrar({ onGoogle, erroInicial = "" }) {
       </div>
       <div style={{ marginTop: 14, textAlign: "center" }}>
         <a className="km-entrada-link" href="/app/?demo=1">Só quero ver como funciona → demonstração</a>
+        {ajudaEmVideo && <div style={{ marginTop: 10 }}><button type="button" className="km-entrada-link" onClick={ajudaEmVideo.abrir}>Ver em vídeo como entrar</button></div>}
       </div>
     </MolduraEntrada>
   );
@@ -716,6 +719,20 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const [linkPara, setLinkPara] = useState(null); // convite pendente cujo "Enviar link de acesso" está aberto
 
+  // Ninguém concede mais do que tem (as regras do servidor recusam — podeConcederAcessos
+  // em firestore.rules). null = acesso total: concede qualquer coisa. Restrito: só as
+  // próprias áreas, e nunca "Tudo". Sem isto a tela oferecia "Tudo" a um administrador
+  // restrito e a gravação morria com erro de permissão — ou, antes da correção das regras,
+  // passava e ele ganhava financeiro, equipe e obras que não tinha.
+  const minhasAreas = acessosParaGravar(usuario?.acessos); // null = tudo
+  const podeConcederTudo = minhasAreas === null;
+  const podeConcederAreas = areas => podeConcederTudo
+    || (Array.isArray(areas) && areas.every(id => minhasAreas.includes(id)));
+  // A nuvem também recusa desativar e reativar quem tem área que eu não tenho (antes a tela culpava a conexão)
+  const temMaisAreas = u => u.perfil === "gestor" && !podeConcederAreas(acessosParaGravar(u.acessos));
+  const areasQuePossoDar = podeConcederTudo ? AREAS_ACESSO : AREAS_ACESSO.filter(id => minhasAreas.includes(id));
+  const soMinhas = areas => normalizarAcessos((areas || []).filter(id => areasQuePossoDar.includes(id)));
+
   const meuUid = usuario?.firebaseUid || usuario?.id;
   const meuEmail = (usuario?.email || "").toLowerCase();
   // A pessoa não aparece na própria lista (nem o convite do próprio e-mail): ninguém mexe no próprio acesso
@@ -751,15 +768,18 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
   // Atalho copia as áreas dele; Personalizado parte do que já estava marcado (Tudo = todas marcadas).
   // A Visão geral (AREA_FIXA, o Painel) vem sempre: no celular é por ela que se chega às outras áreas.
   const escolherPreset = (id) => setForm(f => {
-    if (id === "personalizado") return { ...f, preset: id, acessos: f.acessos === null ? [...AREAS_ACESSO] : normalizarAcessos(f.acessos) };
+    if (id === "personalizado") return { ...f, preset: id, acessos: f.acessos === null ? [...areasQuePossoDar] : soMinhas(f.acessos) };
     const p = PRESETS_ACESSOS.find(x => x.id === id);
-    return { ...f, preset: id, acessos: p.acessos ? normalizarAcessos(p.acessos) : null };
+    const alvo = p.acessos ? normalizarAcessos(p.acessos) : null;
+    // "Tudo" (acessos null) só para quem tem acesso total; restrito recebe as próprias áreas
+    return { ...f, preset: id, acessos: alvo === null && !podeConcederTudo ? [...areasQuePossoDar] : alvo };
   });
   const alternarArea = (id) => setForm(f => {
     if (id === AREA_FIXA) return f; // travada (ver acima)
-    const atual = f.acessos === null ? AREAS_ACESSO : f.acessos;
+    if (!areasQuePossoDar.includes(id)) return f; // não dá o que não tem
+    const atual = f.acessos === null ? areasQuePossoDar : f.acessos;
     const novo = atual.includes(id) ? atual.filter(x => x !== id) : [...atual, id];
-    return { ...f, acessos: normalizarAcessos(novo) };
+    return { ...f, acessos: soMinhas(novo) };
   });
 
   const salvar = async () => {
@@ -770,14 +790,22 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
     if (!editando && meuEmail && emailNorm === meuEmail) { alert("⚠️ Esse é o seu próprio e-mail. Cadastre o e-mail da conta Google da outra pessoa."); return; }
     if (form.perfil !== "gestor" && form.obraId === "") { alert("⚠️ Selecione a obra deste acesso.\n\nSem obra vinculada, o encarregado não vê a equipe nem os pedidos certos."); return; }
     const ehGestor = form.perfil === "gestor";
+    // Tipo e áreas iguais aos de antes não vão para a nuvem: colega com mais áreas pode ter nome, cargo e telefone corrigidos por quem tem menos
+    const acessoIgual = !!editando?.firebaseUid && form.perfil === (editando.perfil || "encarregado")
+      && (!ehGestor || String(acessosParaGravar(form.acessos)) === String(acessosParaGravar(editando.acessos)));
     if (ehGestor && Array.isArray(form.acessos) && form.acessos.length === 0) { alert("⚠️ Marque pelo menos uma área do escritório para este acesso."); return; }
+    // Última barreira do lado do app: o servidor também recusa (podeConcederAcessos)
+    if (ehGestor && !editandoTravado && !acessoIgual && !podeConcederAreas(acessosParaGravar(form.acessos))) {
+      alert(`⚠️ Você só pode liberar áreas que você mesmo tem.\n\nSuas áreas: ${resumoAcessos(minhasAreas)}.\n\nPara dar acesso total, peça a quem tem acesso total na empresa.`);
+      return;
+    }
     const obraId = normId(form.obraId); // código canônico (vazio → null)
     // acessos: null = Tudo (e sempre null na equipe de campo, que não usa o campo)
     const acessos = ehGestor ? acessosParaGravar(form.acessos) : null;
     const areasTxt = ehGestor && !editandoTravado ? `\nEscritório · ${resumoAcessos(acessos)}` : "";
     const dados = { nome: form.nome.trim(), cargo: form.cargo, obraId, perfil: form.perfil, tel: form.tel.trim(), acessos };
     // Dono ou a própria pessoa: grava só nome, cargo, obra e telefone (tipo e áreas ficam como estão)
-    if (editandoTravado) { delete dados.perfil; delete dados.acessos; }
+    if (editandoTravado || acessoIgual) { delete dados.perfil; delete dados.acessos; }
 
     // Demonstração: nada vai para a nuvem; mostra como o acesso ficaria e fecha
     if (demo) {
@@ -821,11 +849,13 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
       if (!r.ok) alert("❌ Não foi possível cancelar: " + r.erro);
       return;
     }
-    if (!confirm(`Desativar o acesso de "${u.nome}"?\n\nEla não consegue mais entrar em nenhum aparelho. Você pode reativar depois.`)) return;
+    if (temMaisAreas(u)) { alert(`⚠️ ${u.nome} tem mais áreas do que você.\n\nPara desativar, peça a quem tem acesso total na empresa.`); return; }
+    if (!confirm(`Desativar o acesso de "${u.nome}"?\n\nEla não consegue mais entrar em nenhum aparelho, e os dados da empresa saem do aparelho dela. O que ainda não foi enviado e as fotos que só existem lá ficam guardados, e voltam se você reativar.\n\nVocê pode reativar depois.`)) return;
     const ok = await definirAcessoAtivo(u.firebaseUid, false);
     if (!ok) alert("❌ Não foi possível desativar. Verifique a conexão.");
   };
   const reativar = async (u) => {
+    if (temMaisAreas(u)) { alert(`⚠️ ${u.nome} tem mais áreas do que você.\n\nPara reativar, peça a quem tem acesso total na empresa.`); return; }
     const ok = await definirAcessoAtivo(u.firebaseUid, true);
     if (!ok) alert("❌ Não foi possível reativar. Verifique a conexão.");
   };
@@ -844,7 +874,7 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
             Na demonstração os acessos são ilustrativos: dá para abrir e preencher, mas nada é gravado. Na sua empresa, cada pessoa entra com o próprio Gmail.
           </div>
         )}
-        <Btn label="➕ ADICIONAR ACESSO" color={GREEN} onClick={abrirNovo} />
+        <Btn label="ADICIONAR ACESSO" color={GREEN} onClick={abrirNovo} />
 
         {lista.length === 0 ? (
           <div style={{ textAlign: "center", padding: 30, color: T.texto2, fontSize: 13 }}>Nenhum acesso cadastrado ainda.</div>
@@ -853,7 +883,7 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
             const obra = obras.find(o => String(o.id) === String(u.obraId));
             const iniciais = (u.nome || "?").split(" ").filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join("");
             const inativo = u.ativo === false;
-            const cor = u.convite ? "#b45309" : inativo ? "#9ca3af" : u.perfil === "gestor" ? GOLD : BLUE;
+            const cor = u.convite ? "#9a5b00" : inativo ? "#a8adb2" : u.perfil === "gestor" ? GOLD : BLUE;
             const dono = ehDono(u);
             const fixo = travado(u); // dono ou a própria pessoa: sem desativar, tipo e áreas travados
             const tipoTxt = dono ? "👔 Dono da empresa · acesso total"
@@ -893,7 +923,7 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
                 <div style={{ display: "flex", gap: 6 }}>
                   {inativo && !demo
                     ? <button onClick={() => reativar(u)} style={{ flex: 1, background: GREEN, color: "#fff", border: "none", borderRadius: 8, padding: 8, fontSize: 11, fontWeight: 700, cursor: "pointer" }}>✅ Reativar</button>
-                    : <button onClick={() => abrirEdicao(u)} style={{ flex: 1, background: BLUE, color: "#fff", border: "none", borderRadius: 8, padding: 8, fontSize: 11, fontWeight: 700, cursor: "pointer" }}>✏️ Editar</button>}
+                    : <button onClick={() => abrirEdicao(u)} style={{ flex: 1, background: BLUE, color: "#fff", border: "none", borderRadius: 8, padding: 8, fontSize: 11, fontWeight: 700, cursor: "pointer" }}><IconeLapis tam={14} /> Editar</button>}
                   {!inativo && !demo && !fixo && <button onClick={() => remover(u)} style={{ background: T.erroFundo, color: RED, border: `2px solid ${RED}`, borderRadius: 8, padding: "8px 14px", fontSize: 11, fontWeight: 800, cursor: "pointer" }}>{u.convite ? "✖ Cancelar" : "⛔ Desativar"}</button>}
                 </div>
               </div>
@@ -904,7 +934,7 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
       <KMFooter />
 
       <Modal show={modal} title={editando ? "Editar acesso" : "Novo acesso"} onClose={() => setModal(false)}>
-        <label style={labelS}>📧 Gmail da pessoa (é o login dela)</label>
+        <label style={labelS}>Gmail da pessoa (é o login dela)</label>
         <input value={form.email} onChange={e => set("email", e.target.value)} type="email" placeholder="exemplo@gmail.com" autoComplete="off" disabled={!!editando} style={{ ...inputS, opacity: editando ? 0.6 : 1, marginBottom: editando ? inputS.marginBottom : 4 }} />
         {!editando && (
           <div style={{ fontSize: 11, color: T.texto2, lineHeight: 1.5, marginBottom: 12 }}>
@@ -912,10 +942,10 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
           </div>
         )}
 
-        <label style={labelS}>👤 Nome completo</label>
+        <label style={labelS}>Nome completo</label>
         <input value={form.nome} onChange={e => set("nome", e.target.value)} placeholder="Nome da pessoa" style={inputS} />
 
-        <label style={labelS}>🔑 Tipo de acesso</label>
+        <label style={labelS}>Tipo de acesso</label>
         <select value={form.perfil} onChange={e => set("perfil", e.target.value)} disabled={editandoTravado} style={{ ...selS, marginBottom: 6, opacity: editandoTravado ? 0.6 : 1 }}>
           <option value="encarregado">Equipe de campo (encarregado / apontador)</option>
           <option value="gestor">Escritório (gestor)</option>
@@ -944,11 +974,11 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
           <>
             <label style={labelS} id="km-areas-rotulo">🗂️ Áreas do escritório</label>
             <div role="radiogroup" aria-labelledby="km-areas-rotulo" style={{ display: "grid", gap: 6, marginBottom: 12 }}>
-              {OPCOES_AREAS.map(p => {
+              {OPCOES_AREAS.filter(p => p.id === "personalizado" || podeConcederAreas(p.acessos ? normalizarAcessos(p.acessos) : null)).map(p => {
                 const ativo = form.preset === p.id;
                 return (
                   <button key={p.id} type="button" role="radio" aria-checked={ativo} onClick={() => escolherPreset(p.id)}
-                    style={{ display: "flex", alignItems: "flex-start", gap: 10, width: "100%", boxSizing: "border-box", textAlign: "left", padding: "10px 12px", borderRadius: 12, border: `1.5px solid ${ativo ? GOLD : T.inputBorda}`, background: ativo ? "rgba(255,184,48,0.12)" : T.inputFundo, color: T.texto, cursor: "pointer", fontFamily: "inherit" }}>
+                    style={{ display: "flex", alignItems: "flex-start", gap: 10, width: "100%", boxSizing: "border-box", textAlign: "left", padding: "10px 12px", borderRadius: 12, border: `1.5px solid ${ativo ? GOLD : T.inputBorda}`, background: ativo ? "rgba(0,146,70,0.12)" : T.inputFundo, color: T.texto, cursor: "pointer", fontFamily: "inherit" }}>
                     <span aria-hidden="true" style={{ width: 18, height: 18, flex: "none", marginTop: 1, boxSizing: "border-box", borderRadius: "50%", border: `2px solid ${ativo ? GOLD : T.texto3}`, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
                       {ativo && <span style={{ width: 8, height: 8, borderRadius: "50%", background: GOLD }} />}
                     </span>
@@ -967,12 +997,13 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
                 <legend style={SO_LEITOR}>Marque as áreas que a pessoa abre</legend>
                 {GRUPOS_ACESSO.map((g, i) => {
                   const fixa = g.id === AREA_FIXA; // Visão geral: sempre marcada (o Painel)
-                  const marcado = fixa || (form.acessos === null ? AREAS_ACESSO : form.acessos).includes(g.id);
+                  const foraDoMeu = !areasQuePossoDar.includes(g.id); // área que eu próprio não tenho
+                  const marcado = !foraDoMeu && (fixa || (form.acessos === null ? areasQuePossoDar : form.acessos).includes(g.id));
                   return (
                     <label key={g.id} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 0", borderTop: i ? `1px solid ${T.borda}` : "none", cursor: fixa ? "default" : "pointer" }}>
-                      <input type="checkbox" checked={marcado} disabled={fixa} onChange={() => alternarArea(g.id)} style={{ width: 18, height: 18, margin: "1px 0 0", flex: "none", accentColor: GOLD, cursor: fixa ? "default" : "pointer" }} />
+                      <input type="checkbox" checked={marcado} disabled={fixa || foraDoMeu} onChange={() => alternarArea(g.id)} style={{ width: 18, height: 18, margin: "1px 0 0", flex: "none", accentColor: GOLD, cursor: (fixa || foraDoMeu) ? "default" : "pointer" }} />
                       <span style={{ minWidth: 0 }}>
-                        <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: T.titulo }}>{g.titulo}{fixa && <span style={{ fontWeight: 600, color: T.texto2 }}> · sempre</span>}</span>
+                        <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: foraDoMeu ? T.texto3 : T.titulo }}>{g.titulo}{fixa && <span style={{ fontWeight: 600, color: T.texto2 }}> · sempre</span>}{foraDoMeu && <span style={{ fontWeight: 600, color: T.texto2 }}> · você não tem esta área</span>}</span>
                         {/* Ajuda e Links úteis (livre) abrem para todo o escritório: não entram na lista da área */}
                         <span style={{ display: "block", fontSize: 11, color: T.texto2, lineHeight: 1.45 }}>{g.itens.filter(it => !it.livre).map(it => it.label).join(", ")}</span>
                         {fixa && <span style={{ display: "block", fontSize: 11, color: T.texto2, lineHeight: 1.45, marginTop: 2, fontStyle: "italic" }}>O Painel é a porta de entrada no celular.</span>}
@@ -993,12 +1024,12 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
 
         {form.perfil !== "gestor" && (
           <>
-            <label style={labelS}>👷 Cargo / função</label>
+            <label style={labelS}>Cargo / função</label>
             <select value={form.cargo} onChange={e => set("cargo", e.target.value)} style={selS}>
               {CARGOS_ACESSO.map(c => <option key={c}>{c}</option>)}
             </select>
 
-            <label style={labelS}>🏗️ Obra em que vai lançar</label>
+            <label style={labelS}>Obra em que vai lançar</label>
             <select value={form.obraId} onChange={e => set("obraId", e.target.value)} style={selS}>
               <option value="">Selecione a obra</option>
               {obras.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
@@ -1006,7 +1037,7 @@ export function TelaAcessosApp({ usuario, usuarios = [], obras = [], empresa, de
           </>
         )}
 
-        <label style={labelS}>📞 Telefone (opcional)</label>
+        <label style={labelS}>Telefone (opcional)</label>
         <input value={form.tel} onChange={e => set("tel", e.target.value)} placeholder="(28) 9 9999-9999" style={inputS} />
 
         <Btn label={salvando ? "⏳ SALVANDO..." : editando ? "💾 SALVAR" : "➕ CADASTRAR ACESSO"} color={GREEN} onClick={salvar} disabled={salvando} />
@@ -1055,7 +1086,7 @@ export function TelaMinhaConta({ usuario, empresa, demo = false, onBack, onLogou
       <KMHeader title="Minha Conta" sub={demo ? "Visitante da demonstração" : "Conta Google e empresa"} onBack={onBack} />
       <div style={{ flex: 1, overflowY: "auto", background: T.fundo, padding: 14 }}>
 
-        <div style={{ background: `linear-gradient(135deg, ${NAVY} 0%, #1e3a8a 100%)`, color: "#fff", borderRadius: 14, padding: 16, marginBottom: 14, boxShadow: "0 4px 16px rgba(15,33,81,0.25)" }}>
+        <div style={{ background: `linear-gradient(135deg, ${NAVY} 0%, #2a2f33 100%)`, color: "#fff", borderRadius: 14, padding: 16, marginBottom: 14, boxShadow: "0 4px 16px rgba(15,33,81,0.25)" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
             {usuario?.foto
               ? <img src={usuario.foto} alt="" referrerPolicy="no-referrer" style={{ width: 54, height: 54, borderRadius: 27, objectFit: "cover" }} />
@@ -1111,7 +1142,7 @@ export function TelaMinhaConta({ usuario, empresa, demo = false, onBack, onLogou
             <div><b>Razão social:</b> {empresa?.razaoSocial || "—"}</div>
             {empresa?.nomeFantasia && <div><b>Nome fantasia:</b> {empresa.nomeFantasia}</div>}
             <div><b>CNPJ:</b> {empresa?.cnpj || "—"}</div>
-            {empresa?.endereco && <div style={{ marginTop: 4 }}><b>📍</b> {empresa.endereco}</div>}
+            {empresa?.endereco && <div style={{ marginTop: 4 }}><b></b> {empresa.endereco}</div>}
           </div>
         </div>
 
@@ -1157,7 +1188,7 @@ export function TelaMinhaConta({ usuario, empresa, demo = false, onBack, onLogou
         )}
 
         {!demo && (
-          <div style={{ background: "#f0f9ff", border: `1px solid ${T.infoBorda}`, borderRadius: 10, padding: 12, fontSize: 11, color: "#075985", lineHeight: 1.5 }}>
+          <div style={{ background: "#f0f1f2", border: `1px solid ${T.infoBorda}`, borderRadius: 10, padding: 12, fontSize: 11, color: "#3c4349", lineHeight: 1.5 }}>
             💡 A senha é a da sua conta Google e fica só no Google. Para trocar, use as configurações da sua conta Google (myaccount.google.com).
           </div>
         )}
@@ -1166,7 +1197,7 @@ export function TelaMinhaConta({ usuario, empresa, demo = false, onBack, onLogou
       </div>
       <KMFooter />
 
-      <Modal show={modalSair} title="🚪 Sair da conta?" onClose={() => setModalSair(false)}>
+      <Modal show={modalSair} title="Sair da conta?" onClose={() => setModalSair(false)}>
         <div style={{ fontSize: 13, color: T.texto, lineHeight: 1.6, marginBottom: 14 }}>
           Você vai precisar de internet para entrar de novo com o Google. Confirma?
         </div>

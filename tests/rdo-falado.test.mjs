@@ -127,7 +127,7 @@ test('Diário de Obra usa o mesmo BotaoDitado sem mudar rótulos nem mensagens',
   const diario=presenca.slice(presenca.indexOf('export function TelaDiario'));
   assert.doesNotMatch(presenca,/SpeechRecognition/,'lógica de voz só no componente');
   assert.match(diario,/<BotaoDitado texto=\{texto\} onTexto=\{setTexto\} disabled=\{ocupadoIA \|\| salvando\} onGravando=\{setGravando\}/);
-  assert.match(diario,/rotuloFalar="🎤 Ditar por Voz" rotuloParar="⏹️ Parar Gravação \(gravando\.\.\.\)"/);
+  assert.match(diario,/rotuloFalar="Ditar por voz" rotuloParar="[^"]*Parar gravação[^"]*"/i);
   assert.match(diario,/escreva o relato e depois organize com IA\./);
 });
 

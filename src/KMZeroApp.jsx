@@ -5,8 +5,8 @@ import { logoutFirebase, resultadoRedirecionamento, aguardarSessao, confirmarDon
 
 /* ── Blocos extraídos (refatoração: separação por camada) ── */
 import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T, DEFAULT_FONT, ESCURO } from "./theme.js";
-import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm } from "./utils.js";
-import { setEmpresaId, getEmpresaId, setModoDemo, cloudRefs, enviarFotoNuvem, observarFotosNuvem, semUndefined, enviarDocNuvem, removerDocNuvem, observarColecaoNuvem, carregarPerfilNuvem, carregarCadastroEmpresa, aplicarPerfilNuvem, resolverEntradaGoogle, observarEquipeNuvem, observarConvitesNuvem, definirAcessoAtivo, jsonEstavel, store, lerAcessos, carregarDonoEmpresa, restaurarDonoNuvem, conviteDeOutraEmpresa, trocarParaConvite, guardarRecusaConvite, mesclarRdosDaNuvem, versaoRdo } from "./lib/store.js";
+import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm, nomeBusca } from "./utils.js";
+import { setEmpresaId, getEmpresaId, setModoDemo, cloudRefs, enviarFotoNuvem, observarFotosNuvem, semUndefined, enviarDocNuvem, mudarObraDoPontoNuvem, removerDocNuvem, observarColecaoNuvem, observarComRemocoes, apagarColecaoNuvem, lerColecaoNoServidor, getPerfilDados, carregarPerfilNuvem, carregarCadastroEmpresa, aplicarPerfilNuvem, resolverEntradaGoogle, observarEquipeNuvem, observarConvitesNuvem, definirAcessoAtivo, jsonEstavel, store, lerAcessos, carregarDonoEmpresa, restaurarDonoNuvem, conviteDeOutraEmpresa, trocarParaConvite, guardarRecusaConvite, rdoParaNuvem, trocarRdoEditado, mesclarRdosDaNuvem, versaoRdo, apagarFotoNuvem, excluirEmpresaNuvem, criarCopiaPrivada, devolverEmprestadoNuvem } from "./lib/store.js";
 import { FILE_DB_VERSION, FILE_STORE_NAME, openFileDB, fileStore, lerArquivoComoBase64, formatarTamanhoBytes, iconePorTipoArquivo } from "./lib/fileStore.js";
 import { carregarScript, carregarPDFLibs, KM_PDF_PAGE_CSS, KM_PDF_CSS, gerarHeaderHTML, gerarFooterHTML, gerarAssinaturasHTML, fmtQtd, abrirOuBaixarHTML } from "./lib/pdf.js";
 import { DEFAULT_FORNECEDORES, DEFAULT_OBRAS, DEFAULT_TRABALHADORES, gerarDadosMes30Dias, gerarDadosDemo, gerarAvisosDemo, DEMO_ID, DEMO_USUARIO, DEFAULT_EQUIPS, CARGOS, detectarUnidade, CATALOGO_KM_FULL, CAT_KM_BUSCA, CAT_KM_CATEGORIAS, CAT_KM_SUBCATEGORIAS, MATERIAIS_BANCO_DETALHADO, MATERIAIS_BANCO, MATERIAIS, CATALOGO_FROTA, CATALOGO_FROTA_NOMES, CATALOGO_EQUIPAMENTOS, CATALOGO_EQUIPAMENTOS_NOMES, MATERIAL_INFO, EQUIP_COLOR, STATUS_COLOR, EMPRESA_TEMPLATE, DEFAULT_FUNC_ESCRITORIO, DEFAULT_ATIVOS, VALOR_HORA_CARGO } from "./data/catalogos.js";
@@ -17,10 +17,18 @@ import { Icone } from "./components/Icones.jsx";
 import { useModoEscritorio } from "./lib/useLargura.js";
 import { CHAVE_TEMA, aplicarTema } from "./lib/useTema.js";
 import { LARGURA_POR_TELA, tipoDaTela } from "./lib/layoutEscritorio.js";
+import { passosDoTour, gravarProgresso, tutorialDaTela } from "./lib/tour.js";
+import { TourApresentacao } from "./components/TourApresentacao.jsx";
+import { PlayerTutorial, TutorialContext } from "./components/PlayerTutorial.jsx";
+import { TelaTutoriais } from "./screens/tutoriais.jsx";
 import { useSyncColecao, porIdAsc, porIdDesc } from "./lib/cloudSync.js";
-import { setPerfilDados, observarMeuPerfil, suspenderPersistencia } from './lib/store.js';
-import { politicaColecao, filtrarCachePermitido, administraPessoas, perfilCampo } from './lib/permissoesDados.js';
-import { registrarAbaProtegida, prepararSaida, baixarBackupSaida, executarSaida, donoCacheLocal, marcarDonoCacheLocal, lerLimpezaPendente, concluirLimpezaPendente, ajustarCacheComCopia, prepararRecuperacaoDono, concluirRecuperacaoDono } from './lib/saidaSegura.js';
+import { semRemovidos, mesclarPedidosDaNuvem, mesclarPresencasDaNuvem } from "./lib/espelhoNuvem.js";
+import { planoDoRestauro, juntarDoArquivo } from "./lib/restauro.js";
+import { aplicarDescontosVales, desfazerDescontosDaFolha, desfazerCiclosDepoisDe } from "./lib/folha.js";
+import { setPerfilDados, observarMeuPerfil, suspenderPersistencia, ouvirFotosDasAbas } from './lib/store.js';
+import { politicaColecao, filtrarCachePermitido, administraPessoas, perfilCampo, temAreaDados } from './lib/permissoesDados.js';
+import { transferir, voltarEmprestados } from './lib/transferencias.js';
+import { registrarAbaProtegida, prepararSaida, baixarBackupSaida, executarSaida, donoCacheLocal, marcarDonoCacheLocal, lerLimpezaPendente, concluirLimpezaPendente, ajustarCacheComCopia, prepararRecuperacaoDono, concluirRecuperacaoDono, revogarCacheDoAparelho, lerRevogacaoPendente, concluirRevogacaoPendente, liberarCacheRevogado, descartarRevogacaoPendente, devolverFotosDaFicha, acessoCortado, perfilValeNaEmpresa } from './lib/saidaSegura.js';
 import { normId, mesmoId, normalizarColecao } from "./lib/ids.js";
 import { normalizarFotoLocalPrivada } from './lib/fotoCaminho.js';
 import { fotosDoAparelho, registrarNumerosFotos, juntarMarcasNumeroFoto, marcasNumeroFoto, ultimoNumeroFotoObra, registrarFotosNaNuvem, limparFotosAntigasDosRdos, limparFotosAntigasDoDiario } from './lib/fotosNuvemLeitura.js';
@@ -63,7 +71,9 @@ import { TelaConfigEmpresa, TelaEscritorio, TelaAjuda, TelaBackup, TelaGerarSimu
    Administrador: sem &acessos= o visitante é o ADMINISTRADOR (o dono, quem criou a empresa: acesso
    total, cartão travado em Usuários e acessos, pode criar o RDO de um dia que o encarregado não
    fechou). Com um &acessos= válido ele passa a ser um usuário do escritório que NÃO é o dono
-   (como o Ricardo, Financeiro): o dono da demo vira outro (DEMO_DONO_OUTRO), mesmo com &acessos=tudo. */
+   (como o Ricardo, Financeiro): o dono da demo vira outro (DEMO_DONO_OUTRO), mesmo com &acessos=tudo.
+   Tour: &tour=1 (completo) ou &tour=rapido já abre o tour de apresentação (vale também para quem entrou com conta).
+   Campo: &perfil=campo entra como o encarregado de exemplo e abre o app do canteiro (encarregadoDaDemo). */
 const CHAVE_SEMENTE_DEMO = "demo__semente";
 const detectarDemo = () => {
   try {
@@ -102,6 +112,14 @@ const acessosDaDemo = () => {
 // escritório; aí o dono é outra pessoa, que não está na lista (ver o comentário do modo demonstração)
 const DEMO_DONO_OUTRO = "demo-administrador";
 const donoDaDemo = () => acessosDaDemo() === undefined ? DEMO_USUARIO.id : DEMO_DONO_OUTRO;
+// App de campo na demo: &perfil=campo entra como o encarregado de exemplo (Carlos Andrade, obra 1), para
+// mostrar a tela do canteiro sem login. Mesmas defesas da demo: sem firebaseUid, nada vai para a nuvem.
+const encarregadoDaDemo = () => {
+  try {
+    if (new URLSearchParams(window.location.search).get("perfil") !== "campo") return null;
+    return { ...DEMO_USUARIO, id: "demo-enc-1", nome: "Carlos Andrade", perfil: "encarregado", cargo: "Encarregado", obraId: 1 };
+  } catch { return null; }
+};
 // Usuário com as áreas que vieram da nuvem (null = tudo); devolve o MESMO objeto se nada mudou
 const comAcessos = (u, acessos) => {
   const novo = normalizarAcessos(acessos);
@@ -112,13 +130,17 @@ const limparRestosDemo = () => {
   try { Object.keys(localStorage).filter(k => k.startsWith("demo_")).forEach(k => localStorage.removeItem(k)); } catch {}
   try { if (typeof indexedDB !== "undefined") indexedDB.deleteDatabase("demo_files"); } catch {}
 };
-// Faixa fixa no topo: ouro, 32 px, acima de tudo (os wrappers compensam com paddingTop 32)
-function FaixaDemo({ onSair }) {
+// Faixa fixa no topo: grafite com o fio tricolor da marca, 32 px, acima de tudo
+// (os wrappers compensam com paddingTop 32). Antes era um bloco chapado da cor de
+// ação: um aviso de ambiente não disputa atenção com os botões de ação da tela.
+function FaixaDemo({ onSair, onTour }) {
   return (
-    <div className="km-faixa-demo" role="status" style={{ position: "fixed", top: 0, left: 0, right: 0, height: 32, zIndex: 10000, background: GOLD, color: NAVY, fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", gap: 14, padding: "0 12px", boxSizing: "border-box", fontFamily: DEFAULT_FONT }}>
-      <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Modo demonstração<span className="km-faixa-demo-longo"> — dados de exemplo</span></span>
-      <button type="button" onClick={onSair} style={{ background: NAVY, color: "#fff", border: "none", borderRadius: 8, padding: "3px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer", minHeight: 0, height: 24, lineHeight: "18px", fontFamily: "inherit", flexShrink: 0 }}>Sair</button>
-      <a href="/?site#contato" style={{ color: NAVY, fontSize: 12, fontWeight: 700, textDecoration: "underline", whiteSpace: "nowrap", flexShrink: 0 }}>Quero na minha obra</a>
+    <div className="km-faixa-demo" role="status" style={{ position: "fixed", top: 0, left: 0, right: 0, height: 32, zIndex: 10000, background: "#1b1d1f", color: "rgba(255,255,255,0.92)", fontWeight: 600, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", gap: 14, padding: "0 12px", boxSizing: "border-box", fontFamily: DEFAULT_FONT, borderBottom: "1px solid rgba(255,255,255,0.10)" }}>
+      <span aria-hidden="true" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, background: "linear-gradient(90deg, #009246 0 33.33%, #ffffff 33.33% 66.66%, #ce2b37 66.66%)" }} />
+      <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Modo demonstração<span className="km-faixa-demo-longo" style={{ color: "rgba(255,255,255,0.60)" }}> — dados de exemplo</span></span>
+      {onTour && <button type="button" className="km-faixa-demo-longo" onClick={onTour} style={{ background: "#007a3a", color: "#fff", border: "1px solid #007a3a", borderRadius: 7, padding: "3px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", minHeight: 0, height: 24, lineHeight: "16px", fontFamily: "inherit", flexShrink: 0 }}>Fazer o tour</button>}
+      <button type="button" onClick={onSair} style={{ background: "transparent", color: "rgba(255,255,255,0.92)", border: "1px solid rgba(255,255,255,0.28)", borderRadius: 7, padding: "3px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer", minHeight: 0, height: 24, lineHeight: "16px", fontFamily: "inherit", flexShrink: 0 }}>Sair</button>
+      <a href="/?site#contato" style={{ color: "#52bc89", fontSize: 12, fontWeight: 600, textDecoration: "none", borderBottom: "1px solid rgba(82,188,137,0.45)", whiteSpace: "nowrap", flexShrink: 0 }}>Quero na minha obra</a>
     </div>
   );
 }
@@ -164,6 +186,9 @@ const upsertRdo = (lista, r) => {
   return arr.filter((x, j) => j === i || !(x && mesmoId(x.id, r.id))).map(x => (x && mesmoId(x.id, r.id) ? r : x));
 };
 
+// Nestas telas o "ver todos os tutoriais" do vídeo sairia no meio do preenchimento e perderia o que foi digitado
+const TELAS_COM_PREENCHIMENTO = new Set(["tutoriais", "fluxo", "material", "fotos_solo", "diario"]);
+
 export default function App() {
   const navegacao = useNavegacao();
   const {tela,contexto:contextoTela,setTela,setTelaRaw,voltar,limparHistorico} = navegacao;
@@ -201,7 +226,7 @@ export default function App() {
     setPedidos(ps => [p, ...ps]);
     enviarDocNuvem("pedidos", p.id, p);
     // Aviso: gestores recebem o pedido novo
-    const itens = (p.itens || []).map(i => [i.material, i.qtd && `(${i.qtd}${i.unidade ? " " + i.unidade : ""})`].filter(Boolean).join(" "));
+    const itens = (p.itens || []).map(i => [i.material, i.qtd && `(${i.qtd}${i.unidade && !String(i.qtd).endsWith(i.unidade) ? " " + i.unidade : ""})`].filter(Boolean).join(" "));
     enviarAvisoRef.current?.({
       tipo: "pedido", titulo: `📦 Pedido de material — ${p.obra || "obra"}`,
       texto: `${p.enc || "Encarregado"} pediu: ${itens.slice(0, 4).join(", ") || p.material || ""}${itens.length > 4 ? ` e mais ${itens.length - 4}` : ""}`,
@@ -335,10 +360,6 @@ export default function App() {
   const [rdosEmitidos, setRdos]   = useState([]);
 
   // ── SYNC RDOs: gestor recebe o RDO emitido na obra (fotos vão pela galeria, não no doc) ──
-  const rdoParaNuvem = (r) => {
-    const { fotos, ...resto } = r; // fotos base64 estouram o limite de 1MB/doc do Firestore
-    return { ...resto, qtdFotosNaGaleria: fotos?.length || 0 };
-  };
   // Emitir = upsert (upsertRdo): o RDO do dia que o encarregado fecha de novo substitui o mesmo id
   const emitirRDOSync = useCallback(r => {
     setRdos(rs => upsertRdo(rs, r));
@@ -348,7 +369,7 @@ export default function App() {
   // (sempre acima da versão editada, mesmo com o relógio deste aparelho atrasado)
   const updateRDOSync = useCallback(r => {
     const novo = { ...r, atualizadoEm: Math.max(Date.now(), versaoRdo(r) + 1) };
-    setRdos(rs => rs.map(x => mesmoId(x.id, novo.id) ? novo : x));
+    setRdos(rs => trocarRdoEditado(rs, novo));
     enviarDocNuvem("rdos", novo.id, rdoParaNuvem(novo));
   }, []);
   const removeRDOSync = useCallback(id => {
@@ -360,7 +381,7 @@ export default function App() {
   // administrador criou). As fotos ficam as deste aparelho (store.js mesclarRdosDaNuvem).
   useEffect(() => {
     if (saidaSegura || modoDemo || !usuario?.firebaseUid) return;
-    return observarColecaoNuvem("rdos", nuvem => setRdos(loc => mesclarRdosDaNuvem(loc, nuvem)));
+    return observarComRemocoes("rdos", (nuvem, sumiram) => setRdos(loc => mesclarRdosDaNuvem(semRemovidos(loc, sumiram), nuvem)));
   }, [assinaturaPermissoes, !!saidaSegura]);
   const [empresa, setEmpresa]     = useState({});
   const [produtividade, setProd]  = useState([]);
@@ -384,12 +405,46 @@ export default function App() {
   // Salva foto: local imediato (offline-first) + nuvem em segundo plano
   const salvarFotoObraSync = useCallback(f => {
     setFotosObras(fs => [f, ...fs]);
-    // Depois do upload, troca o base64 pela URL da nuvem (o localStorage para de guardar a foto inteira)
-    enviarFotoNuvem(f).then(resultado => {
-      if (!resultado?.fotoPath) return;
-      setFotosObras(fs => fs.map(x => mesmoId(x.id, f.id) ? { ...x, ...resultado, fotoUrl: undefined } : x));
-    }).catch(e => console.error("salvarFotoObraSync:", e));
+    return subirFoto(f); // quem chamou pode esperar para dizer se a nuvem confirmou
   }, []);
+  // Depois do upload, troca o base64 pela URL da nuvem (o localStorage para de guardar a foto inteira)
+  const subindoRef = useRef(new Map()); // id da foto → envio em andamento: a mesma foto não vai duas vezes ao mesmo tempo
+  const subirFoto = f => {
+    const id = String(f.id);
+    if (!subindoRef.current.has(id)) {
+      subindoRef.current.set(id, enviarFotoNuvem(f).then(resultado => {
+        if (!resultado?.fotoPath) return null;
+        setFotosObras(fs => fs.map(x => mesmoId(x.id, f.id) ? { ...x, ...resultado, fotoUrl: undefined } : x));
+        return resultado;
+      }).catch(e => { console.error("subirFoto:", e); return null; }).finally(() => subindoRef.current.delete(id)));
+    }
+    return subindoRef.current.get(id);
+  };
+  // Foto tirada sem sinal ficava só no celular: ninguém tentava de novo, e a limpeza do navegador levava embora.
+  // Sobe ao abrir o app e quando o sinal volta, uma por vez. Recusada pela nuvem não repete até a próxima abertura.
+  const fotosObrasRef = useRef(fotosObras);
+  fotosObrasRef.current = fotosObras;
+  const recusadasRef = useRef(new Set());
+  const reenviarFotosPendentes = async () => {
+    const pendentes = fotosObrasRef.current.filter(f => !f.fotoPath && !f.fotoUrl && /^data:image\//.test(f.foto || "") && !recusadasRef.current.has(String(f.id)));
+    for (const f of pendentes) {
+      if (navigator.onLine === false) return;
+      const r = await subirFoto(f);
+      if (!r && navigator.onLine !== false) recusadasRef.current.add(String(f.id));
+    }
+  };
+
+  // Apaga foto da galeria. Já enviada: sai da nuvem primeiro (bytes e registro) e o listener
+  // tira dos outros aparelhos; só local: sai daqui. Devolve false se a nuvem recusou.
+  const removerFotoObra = useCallback(async f => {
+    const naNuvem = !!(f?.fotoPath || f?.fotoUrl || /^https?:/i.test(f?.foto || ""));
+    if (naNuvem && !modoDemo) {
+      const r = await apagarFotoNuvem(f.id);
+      if (!r.ok) { alert("❌ " + r.erro); return false; }
+    }
+    setFotosObras(fs => fs.filter(x => !mesmoId(x.id, f.id)));
+    return true;
+  }, [modoDemo]);
 
   // Recebe fotos dos outros aparelhos em tempo real (gestor vê fotos do encarregado)
   useEffect(() => {
@@ -418,30 +473,17 @@ export default function App() {
   }, [assinaturaPermissoes, !!saidaSegura]);
 
   // Recebe pedidos de todos os aparelhos (nuvem vence em caso de mesmo id — ex: aprovação do gestor)
+  // Pedido apagado em outro aparelho sai daqui também; pedidos só sobem por ação (sem laço)
   useEffect(() => {
     if (saidaSegura || modoDemo || !usuario?.firebaseUid) return;
-    return observarColecaoNuvem("pedidos", nuvem => {
-      setPedidos(loc => {
-        const porId = new Map(loc.map(p => [String(p.id), p]));
-        normalizarColecao("pedidos", nuvem).forEach(n => porId.set(String(n.id), n)); // pedidos só sobem por ação (sem laço)
-        return [...porId.values()].sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
-      });
-    });
+    return observarComRemocoes("pedidos", (nuvem, sumiram) => setPedidos(loc => mesclarPedidosDaNuvem(loc, nuvem, sumiram)));
   }, [assinaturaPermissoes, !!saidaSegura]);
 
-  // Recebe presenças de todos os aparelhos (gestor enxerga o ponto lançado na obra)
+  // Recebe presenças de todos os aparelhos (gestor enxerga o ponto lançado na obra), inclusive as apagadas.
+  // São milhares de códigos por ano: não vão para o localStorage, basta o cache do Firestore.
   useEffect(() => {
     if (saidaSegura || modoDemo || !usuario?.firebaseUid) return;
-    return observarColecaoNuvem("presencas", docs => {
-      setHistorico(local => {
-        const novo = { ...local };
-        docs.forEach(d => {
-          if (!d.data || d.trabId === undefined || d.trabId === null) return;
-          novo[d.data] = { ...(novo[d.data] || {}), [d.trabId]: d.status };
-        });
-        return novo;
-      });
-    });
+    return observarComRemocoes("presencas", (docs, sumiram) => setHistorico(local => mesclarPresencasDaNuvem(local, docs, sumiram)), { guardarIds: false });
   }, [assinaturaPermissoes, !!saidaSegura]);
   const [fornecedores, setFornecedores] = useState([]);
   const [clientes, setClientes] = useState([]);
@@ -457,16 +499,30 @@ export default function App() {
   const presencasHoje = historico[hojeStr()] || {};
 
   const assinaturaEscopo = u => JSON.stringify([u?.perfil,u?.obraId,u?.acessos]);
+  const excluindoEmpresaRef = useRef(false); // a própria exclusão derruba o perfil: não é "acesso desativado"
+  const trocandoEmpresaRef = useRef(false); // aceitar convite de outra empresa também: o perfil sai e entra o novo
   const revogarSessaoLocal = async u => {
-    // Os dados locais podem conter edições únicas. Bloqueia leitura e novas
-    // gravações antes do signOut; a recuperação do cache é um fluxo separado.
+    // Bloqueia leitura e novas gravações antes do signOut.
     suspenderPersistencia(true);
+    // VULN-06: o acesso foi revogado (desativado, ou o perfil mudou de empresa / sumiu).
+    // Antes, o aparelho ficava com tudo o que a pessoa já tinha visto — salários, CPF,
+    // PIX, presenças, anexos — porque a higiene de cache só roda com usuário em sessão
+    // e aqui ele é anulado. Limpa ANTES de anular: depois falta o empresaId do prefixo.
+    // Nunca lança; o que exige recarga fica marcado para a próxima abertura.
+    // O que a nuvem ainda não tem (lançado sem sinal) fica guardado: volta se a pessoa for
+    // readmitida. Só a exclusão da empresa apaga tudo (saidaSegura.js).
+    const eidRevogado = getEmpresaId() || u?.empresaId || null;
+    if (eidRevogado) revogarCacheDoAparelho({ empresaId: eidRevogado, uid: u?.firebaseUid || null, tudo: excluindoEmpresaRef.current });
+    hidratadoRef.current = false; // a memória é da sessão cortada: o próximo login recarrega antes de usar
     setPerfilDados(null);
     setUsuario(null);
     localStorage.removeItem('_kmzero_sessao');
-    setErroEntrada({codigo:'acesso-desativado',email:u?.email || ''});
+    setErroEntrada(excluindoEmpresaRef.current
+      ? {mensagem:'A empresa foi excluída. Os dados saíram da nuvem e deste aparelho.'}
+      : {codigo:'acesso-desativado',email:u?.email || ''});
     setTelaRaw('login');
-    await logoutFirebase();
+    const saida = await logoutFirebase({ cortado: true });
+    if (eidRevogado && saida?.filaVazia) liberarCacheRevogado(eidRevogado); // nada esperando para subir: o cache sai na próxima abertura
   };
   const aplicarPerfilVerificado = (u, p) => {
     const novo = {...aplicarPerfilNuvem(u,p),ativo:true};
@@ -503,7 +559,8 @@ export default function App() {
     if (!u?.firebaseUid) return;
     const p = await carregarPerfilNuvem(u.firebaseUid);
     if (!p.ok) return; // sem internet ou regras: mantém a sessão (offline-first)
-    if (!p.perfil || p.perfil.ativo === false || p.perfil.empresaId !== u.empresaId) return revogarSessaoLocal(u);
+    if (acessoCortado(p.perfil, u.empresaId || getEmpresaId(), p.doServidor)) return revogarSessaoLocal(u);
+    if (!perfilValeNaEmpresa(p.perfil, u.empresaId || getEmpresaId())) return; // resposta do cache: espera o servidor
     if (u.perfil !== "gestor") {
       aplicarPerfilVerificado(u,p.perfil);
     } else {
@@ -553,6 +610,14 @@ export default function App() {
           if (!limpeza.ok) { setErroEntrada({mensagem:limpeza.erro}); setCarregando(false); return; }
           window.location.reload(); return;
         }
+        // Acesso revogado numa sessão anterior: termina a limpeza que exigia recarga.
+        // Não trava a abertura — outra aba aberta ou outra conta já em sessão apenas
+        // adiam, e a marca fica para a próxima vez.
+        if (lerRevogacaoPendente()) {
+          await aguardarSessao();
+          const r = await concluirRevogacaoPendente();
+          if (r.recarregar) { window.location.reload(); return; }
+        }
       }
       if (modoDemo) {
         // Demo: empresa "demo" (prefixo demo_ / demo_files), nuvem desligada, nada de _kmzero_*
@@ -582,6 +647,11 @@ export default function App() {
           }
           if (sessao && anterior?.firebaseUid === sessao.uid) {
             const resultado = await carregarPerfilNuvem(sessao.uid);
+            // Desativada com o app fechado: o corte ao vivo não rodou. Mesma limpeza dele, antes de ler o aparelho.
+            if (resultado.ok && resultado.perfil?.ativo === false && acessoCortado(resultado.perfil, cachedEmpresaId, resultado.doServidor)) {
+              await revogarSessaoLocal(anterior);
+              setCarregando(false); return;
+            }
             if (resultado.ok && resultado.perfil?.ativo !== false && resultado.perfil?.empresaId === cachedEmpresaId) {
               perfilBoot = {...anterior,...aplicarPerfilNuvem(anterior,resultado.perfil),ativo:true};
               setPerfilDados(perfilBoot);
@@ -658,7 +728,7 @@ export default function App() {
         // verificarAcessoNuvem (restaurariam a conta real do navegador) e nunca grava _kmzero_sessao.
         // &acessos= aplica um pacote de áreas ao visitante (testar os perfis do escritório)
         const acessosDemo = acessosDaDemo();
-        const visitante = acessosDemo === undefined ? DEMO_USUARIO : { ...DEMO_USUARIO, acessos: acessosDemo };
+        const visitante = encarregadoDaDemo() || (acessosDemo === undefined ? DEMO_USUARIO : { ...DEMO_USUARIO, acessos: acessosDemo });
         setUsuario(visitante);
         setAvisos(gerarAvisosDemo()); // avisos só existem na nuvem; na demo ficam em memória
         setTelaRaw(telaInicialDemo(visitante));
@@ -737,6 +807,11 @@ export default function App() {
   }, [fotosObras, carregando, usuario?.perfil]);
   useEffect(() => { if (!carregando) store.set("fornecedores", fornecedores); }, [fornecedores, carregando]);
   useEffect(() => { if (!carregando) store.set("clientes", clientes); }, [clientes, carregando]);
+  // Outra aba do KMZERO neste aparelho guardou: a foto que só existe aqui (recibo, cupom, ficha, logotipo) aparece nesta também
+  useEffect(() => {
+    if (carregando) return;
+    return ouvirFotosDasAbas({ trabalhadores: setTrab, diario: setDiario, abastecimentos: setAbast, recebimentos: setReceb, despesasAvulsas: setDespesasAvulsas, rdos: setRdos, empresa: setEmpresa });
+  }, [carregando]);
 
   // ── SYNC MULTIAPARELHO ─────────────────────────────────────────────────────
   // Cadastros e lançamentos espelhados em empresas/{empresaId}/{colecao}.
@@ -746,14 +821,19 @@ export default function App() {
   const syncAtivo = !cacheBloqueado && !saidaSegura && !modoDemo && !carregando && !!usuario?.firebaseUid && !!empresaIdState;
   useEffect(() => {
     if (!syncAtivo) return;
-    return observarMeuPerfil(p => {
+    const aoVoltarSinal = () => { recusadasRef.current.clear(); reenviarFotosPendentes(); };
+    const espera = setTimeout(reenviarFotosPendentes, 8000); // depois da galeria da nuvem: o que já subiu não vai de novo
+    window.addEventListener("online", aoVoltarSinal);
+    return () => { clearTimeout(espera); window.removeEventListener("online", aoVoltarSinal); };
+  }, [syncAtivo, empresaIdState]);
+  useEffect(() => {
+    if (!syncAtivo) return;
+    return observarMeuPerfil((p, doServidor) => {
       const atual = usuarioRef.current;
-      if (!atual) return;
-      if (!p || p.ativo === false || p.empresaId !== atual.empresaId) {
-        revogarSessaoLocal(atual);
-        return;
-      }
-      aplicarPerfilVerificado(atual,p);
+      if (!atual || trocandoEmpresaRef.current) return;
+      const eid = atual.empresaId || getEmpresaId();
+      if (acessoCortado(p, eid, doServidor)) { revogarSessaoLocal(atual); return; }
+      if (perfilValeNaEmpresa(p, eid)) aplicarPerfilVerificado(atual,p); // senão: resposta do cache, espera o servidor
     });
   },[syncAtivo,usuario?.firebaseUid,empresaIdState]);
 
@@ -859,14 +939,18 @@ export default function App() {
   useEffect(() => {
     if (!syncAtivo || (empresa && empresa.razaoSocial)) return;
     let ativo = true;
-    carregarCadastroEmpresa().then(cad => {
+    // Só depois de o SERVIDOR mostrar o que a Empresa já tem: com o sinal caindo na primeira abertura, o cadastro subia
+    // no lugar dela e levava café, almoço e CNPJ. Sem internet fica para a próxima vez.
+    Promise.all([carregarCadastroEmpresa(), lerColecaoNoServidor("config")]).then(([cad, docs]) => {
       if (!ativo || !cad) return;
+      const { id, ...naNuvem } = docs.find(d => String(d?.id) === "empresa") || {};
       setEmpresa(e => {
-        const atual = e || {};
+        const atual = { ...naNuvem, ...e };
+        if (atual.razaoSocial) return e; // a da nuvem já tem e chega pela escuta: o CNPJ que o gestor apagou não volta do cadastro
         const faltando = Object.fromEntries(Object.entries(cad).filter(([k, v]) => v && !atual[k]));
         return Object.keys(faltando).length ? { ...atual, ...faltando } : atual;
       });
-    });
+    }).catch(e => console.warn("cadastro da empresa:", e?.message || e));
     return () => { ativo = false; };
   }, [syncAtivo, empresaIdState, empresa?.razaoSocial]);
 
@@ -891,78 +975,112 @@ export default function App() {
     else enviarDocNuvem("presencas", `${dataISO}_${trabId}`, { data: dataISO, trabId: normId(trabId), obraId: trabalhadores.find(t => mesmoId(t.id,trabId))?.obraId ?? null, status, criadoEm: Date.now(), editadoPorGestor: true });
   };
 
+  // Devolve (promessa) os códigos de quem a nuvem recusou o ponto: o fechamento do dia deixa de contar com eles
   const salvarPresencas = (novas) => {
     const dia = hojeStr();
     setHistorico(h => ({ ...h, [dia]: { ...(h[dia] || {}), ...novas } }));
     // Nuvem: 1 documento por dia+trabalhador (gestor vê de qualquer cidade)
-    Object.entries(novas).forEach(([trabId, status]) => {
-      const tid = normId(trabId);
-      enviarDocNuvem("presencas", `${dia}_${trabId}`, { data: dia, trabId: tid, obraId: trabalhadores.find(t => mesmoId(t.id,trabId))?.obraId ?? null, status, criadoEm: Date.now() });
+    const envios = Object.entries(novas).map(async ([trabId, status]) => {
+      const t = trabalhadores.find(x => mesmoId(x.id, trabId));
+      const ok = await enviarDocNuvem("presencas", `${dia}_${trabId}`, { data: dia, trabId: normId(trabId), obraId: t?.obraId ?? null, status, criadoEm: Date.now() });
+      return ok ? null : { trabId, nome: t?.nome || "trabalhador sem cadastro" };
+    });
+    if (modoDemo || !usuario?.firebaseUid) return;
+    // Sem sinal o envio espera e só responde depois. Recusa: a pessoa mudou de obra, ou o escritório já corrigiu o ponto dela
+    return Promise.all(envios).then(respostas => {
+      const recusados = respostas.filter(Boolean);
+      if (recusados.length) alert(`⚠️ A nuvem não aceitou o ponto de: ${recusados.map(r => r.nome).join(", ")}.\n\nA pessoa pode ter sido transferida, ou o escritório já corrigiu o ponto de hoje. Confira com o escritório.`);
+      return recusados.map(r => r.trabId);
     });
   };
   const verTrabalhador = (t) => { setTrabSelecionado(t); setTela("trab_detalhe"); };
   const editarTrabalhador = (t) => {
+    const pagoAte = trabalhadores.find(x => mesmoId(x.id, t.id))?.ultimoPagamento;
     setTrab(ts => ts.map(x => mesmoId(x.id, t.id) ? t : x));
+    // "Último pagamento" voltou atrás (marcou pago na pessoa errada): os vales dos ciclos desfeitos voltam a ficar em aberto
+    if (t.ultimoPagamento && t.ultimoPagamento !== pagoAte) setAdiant(ads => desfazerCiclosDepoisDe(ads, t.id, t.ultimoPagamento));
     setTrabSelecionado(t);
   };
-  // Folha arquivada: marca os vales descontados (descontadoEm + folhaId) para não descontar de novo em outra folha
-  const marcarValesDescontados = (ids, info) => {
-    const set = new Set((ids || []).map(String));
-    if (!set.size) return;
-    setAdiant(ads => ads.map(a => set.has(String(a.id)) ? { ...a, ...info, descontado: true } : a));
+  // Folha arquivada ou ciclo pago: anota quanto saiu de cada vale; o que não coube fica para a próxima (folha.js)
+  const marcarValesDescontados = (descontos, info) => {
+    if (descontos?.length) setAdiant(ads => aplicarDescontosVales(ads, descontos, info));
   };
-  // Restaurar backup = MESCLAR: registros do arquivo entram/atualizam (mesmo id vence), nada é apagado.
-  // Com a nuvem ativa, apagar aqui apagaria na empresa inteira — por isso não substitui listas.
-  const mesclarPorId = (atual, novos0, nome) => {
-    if (!Array.isArray(novos0)) return atual;
-    const novos = normalizarColecao(nome, novos0); // códigos do arquivo entram canônicos
-    const m = new Map((Array.isArray(atual) ? atual : []).map(x => [String(x?.id), x]));
-    novos.forEach(x => { if (x && x.id !== undefined && x.id !== null) m.set(String(x.id), x); });
-    return [...m.values()];
-  };
-  const restaurarBackup = (dados) => {
-    if (dados.obras) setObras(a => mesclarPorId(a, dados.obras, "obras"));
-    if (dados.trabalhadores) setTrab(a => mesclarPorId(a, dados.trabalhadores, "trabalhadores"));
-    if (dados.equips) setEquips(a => mesclarPorId(a, dados.equips, "equips"));
-    if (dados.pedidos) setPedidos(a => mesclarPorId(a, dados.pedidos, "pedidos"));
-    if (dados.historico) {
+  // Restaurar backup = COMPLETAR com o que falta (restauro.js); com `trocar`, o que existe volta a ser como no arquivo.
+  // Nada é apagado: com a nuvem ativa, apagar aqui apagaria na empresa inteira.
+  // confirmar({ faltam, mudaram, fotos }) pergunta antes de mudar qualquer coisa. Devolve null se a pessoa desistiu, ou
+  // { recusados, emAndamento } dos envios à nuvem: pedidos, RDOs, presenças e fotos não passam pelo espelho automático
+  // (useSyncColecao), e sem o envio daqui o que foi restaurado ficava só neste aparelho.
+  const restaurarBackup = async (dados, { trocar = false, confirmar: perguntar = () => true } = {}) => {
+    const comNuvem = !modoDemo && !!usuario?.firebaseUid;
+    // Este aparelho pode estar atrás da nuvem: quem diz o que já existe é o servidor. Sem internet para aqui, sem mudar nada.
+    const [pedidosLa, rdosLa, presencasLa] = comNuvem ? await Promise.all(["pedidos", "rdos", "presencas"].map(lerColecaoNoServidor)) : [[], [], []];
+    const atual = { ...todoEstado, pedidos: mesclarPedidosDaNuvem(pedidos, pedidosLa), rdosEmitidos: mesclarRdosDaNuvem(rdosEmitidos, rdosLa), historico: mesclarPresencasDaNuvem(historico, presencasLa) };
+    const { entram, fotos, faltam, mudaram } = planoDoRestauro(dados, atual, trocar);
+    if (!(await perguntar({ faltam, mudaram, fotos: Object.values(fotos).flat().length }))) return null;
+    const envios = [];
+    const enviar = (colecao, id, doc) => { if (comNuvem) envios.push(enviarDocNuvem(colecao, id, doc)); };
+    const juntar = (campo, setar) => { if (entram[campo]) setar(a => juntarDoArquivo(a, entram[campo], fotos[campo], trocar)); };
+    Object.entries({
+      obras: setObras, trabalhadores: setTrab, equips: setEquips, pedidos: setPedidos, usuarios: setUsuarios, mensagens: setMensagens, diario: setDiario,
+      ativos: setAtivos, abastecimentos: setAbast, ferias: setFerias, produtividade: setProd, recebimentos: setReceb, movimentacoes: setMov,
+      ferramentas: setFerr, links: setLinks, adiantamentos: setAdiant, manutencoes: setManut, folhasSalvas: setFolhasSalvas, movEquip: setMovEquip,
+      despesasAvulsas: setDespesasAvulsas, fornecedores: setFornecedores, clientes: setClientes,
+    }).forEach(([campo, setar]) => juntar(campo, setar));
+    (entram.pedidos || []).forEach(p => enviar("pedidos", p.id, p));
+    if (entram.historico) {
       // Mescla por dia+trabalhador (não substitui o dia inteiro) e envia cada presença à nuvem,
       // para o ponto importado aparecer em todos os aparelhos e na folha.
       setHistorico(h => {
         const novo = { ...h };
-        Object.entries(dados.historico).forEach(([dia, m]) => { novo[dia] = { ...(novo[dia] || {}), ...(m || {}) }; });
+        Object.entries(entram.historico).forEach(([dia, m]) => { novo[dia] = trocar ? { ...novo[dia], ...m } : { ...m, ...novo[dia] }; });
         return novo;
       });
-      if (usuario?.firebaseUid) {
-        Object.entries(dados.historico).forEach(([dia, m]) => Object.entries(m || {}).forEach(([trabId, status]) => {
-          if (!status) return;
-          const tid = normId(trabId);
-          enviarDocNuvem("presencas", `${dia}_${trabId}`, { data: dia, trabId: tid, obraId: (dados.trabalhadores || trabalhadores).find(t => mesmoId(t.id,trabId))?.obraId ?? null, status, criadoEm: Date.now(), importado: true });
-        }));
-      }
+      Object.entries(entram.historico).forEach(([dia, m]) => Object.entries(m).forEach(([trabId, status]) => {
+        enviar("presencas", `${dia}_${trabId}`, { data: dia, trabId: normId(trabId), obraId: (dados.trabalhadores || trabalhadores).find(t => mesmoId(t.id,trabId))?.obraId ?? null, status, criadoEm: Date.now(), importado: true });
+      }));
     }
-    if (dados.usuarios) setUsuarios(a => mesclarPorId(a, dados.usuarios, "usuarios"));
-    if (dados.mensagens) setMensagens(a => mesclarPorId(a, dados.mensagens, "mensagens"));
-    if (dados.diario) setDiario(a => mesclarPorId(a, dados.diario, "diario"));
-    if (dados.ativos) setAtivos(a => mesclarPorId(a, dados.ativos, "ativos"));
-    if (dados.abastecimentos) setAbast(a => mesclarPorId(a, dados.abastecimentos, "abastecimentos"));
-    if (dados.ferias) setFerias(a => mesclarPorId(a, dados.ferias, "ferias"));
-    if (dados.rdosEmitidos) setRdos(a => mesclarPorId(a, dados.rdosEmitidos, "rdosEmitidos"));
-    if (dados.empresa) setEmpresa(e => ({ ...e, ...dados.empresa }));
-    if (dados.produtividade) setProd(a => mesclarPorId(a, dados.produtividade, "produtividade"));
-    if (dados.recebimentos) setReceb(a => mesclarPorId(a, dados.recebimentos, "recebimentos"));
-    if (dados.movimentacoes) setMov(a => mesclarPorId(a, dados.movimentacoes, "movimentacoes"));
-    if (dados.ferramentas) setFerr(a => mesclarPorId(a, dados.ferramentas, "ferramentas"));
-    if (dados.links) setLinks(a => mesclarPorId(a, dados.links, "links"));
-    if (dados.adiantamentos) setAdiant(a => mesclarPorId(a, dados.adiantamentos, "adiantamentos"));
-    if (dados.manutencoes) setManut(a => mesclarPorId(a, dados.manutencoes, "manutencoes"));
-    if (dados.folhasSalvas) setFolhasSalvas(a => mesclarPorId(a, dados.folhasSalvas, "folhasSalvas"));
-    if (dados.cronogramas) setCronog(c => ({ ...c, ...dados.cronogramas }));
-    if (dados.movEquip) setMovEquip(a => mesclarPorId(a, dados.movEquip, "movEquip"));
-    if (dados.despesasAvulsas) setDespesasAvulsas(a => mesclarPorId(a, dados.despesasAvulsas, "despesasAvulsas"));
-    if (dados.fotosObras) setFotosObras(a => mesclarPorId(a, dados.fotosObras.map(f => normalizarFotoLocalPrivada(f,getEmpresaId())), "fotosObras"));
-    if (dados.fornecedores) setFornecedores(a => mesclarPorId(a, dados.fornecedores, "fornecedores"));
-    if (dados.clientes) setClientes(a => mesclarPorId(a, dados.clientes, "clientes"));
+    if (entram.rdosEmitidos) {
+      // Trocado pelo do arquivo: a versão sobe, para os outros aparelhos também trocarem a cópia deles
+      const deHoje = new Map(atual.rdosEmitidos.map(r => [String(r.id), versaoRdo(r)]));
+      const rdosBackup = entram.rdosEmitidos.map(r => versaoRdo(r) > (deHoje.get(String(r.id)) ?? -1) ? r : { ...r, atualizadoEm: Math.max(Date.now(), deHoje.get(String(r.id)) + 1) });
+      setRdos(a => mesclarRdosDaNuvem(a, rdosBackup));
+      rdosBackup.forEach(r => enviar("rdos", r.id, rdoParaNuvem(r)));
+    }
+    if (entram.empresa) setEmpresa(e => ({ ...e, ...entram.empresa }));
+    if (entram.cronogramas) setCronog(c => ({ ...c, ...entram.cronogramas }));
+    if (entram.fotosObras) {
+      // Foto que já está na nuvem fica como está; a que só existe no arquivo entra e sobe
+      const fotosBackup = entram.fotosObras.map(f => normalizarFotoLocalPrivada(comNuvem && /^data:image\//.test(f.foto || "") ? { ...f, fotoPath: undefined, fotoUrl: undefined } : f, getEmpresaId())); // a nuvem não tem esta foto: a imagem do arquivo sobe de novo
+      setFotosObras(a => juntarDoArquivo(a, fotosBackup));
+      if (comNuvem) fotosBackup.filter(f => !f.fotoPath && f.foto).reduce((fila, f) => { // uma por vez: são arquivos grandes
+        const envio = fila.then(async () => !!(await subirFoto(f)));
+        envios.push(envio);
+        return envio;
+      }, Promise.resolve());
+    }
+    // Sem internet a gravação fica na fila e só confirma depois: não prende a tela esperando
+    const prazo = new Promise(resolve => setTimeout(resolve, 15000, null));
+    const respostas = await Promise.race([Promise.all(envios), prazo]);
+    return { recusados: (respostas || []).filter(ok => !ok).length, emAndamento: respostas === null };
+  };
+
+  // Apagar lançamentos: presenças, RDOs e pedidos saem da nuvem ANTES (o app só os tirava deste aparelho e o
+  // espelho os trazia de volta). As outras coleções saem pelo useSyncColecao quando a lista fica vazia.
+  // Exige acesso a todas elas: a tela promete apagar tudo, e uma limpeza pela metade seria anunciada como completa.
+  // Vale para a equipe inteira e não tem volta: sem a cópia guardada e conferida no servidor, nada é apagado.
+  const apagarLancamentosNaNuvem = async () => {
+    const todas = ["presencas", "rdos", "pedidos", "despesasAvulsas", "movimentacoes", "movEquip", "diario", "adiantamentos", "recebimentos", "abastecimentos", "produtividade", "folhasSalvas", "manutencoes"];
+    if (todas.some(c => !politicaColecao(getPerfilDados(), c).escrita)) {
+      return { ok: false, erro: "Seu acesso não alcança todas as áreas que serão apagadas. Peça a quem tem acesso total. Nada foi apagado." };
+    }
+    if (!donoUid || donoUid !== usuario?.firebaseUid) return { ok: false, erro: "Só o dono da empresa pode apagar os lançamentos. Nada foi apagado." };
+    const copia = await criarCopiaPrivada();
+    if (!copia.ok) return { ok: false, erro: `${copia.erro} Sem a cópia de segurança, nada foi apagado.` };
+    for (const colecao of ["presencas", "rdos", "pedidos"]) {
+      const r = await apagarColecaoNuvem(colecao);
+      if (!r.ok) return { ok: false, erro: `${r.erro} A limpeza não terminou: repita para concluir.` };
+    }
+    return { ok: true };
   };
 
   const upsertUsuarioLista = (lista, u) => {
@@ -999,10 +1117,13 @@ export default function App() {
   const entrarNoConvite = async () => {
     const e = escolhaConvite;
     if (!e) return { ok: false, erro: "Entre com o Google de novo." };
-    const r = await trocarParaConvite(e.userGoogle, e.convite);
-    if (!r.ok) return { ok: false, erro: r.erro, codigo: r.codigo || "", email: e.usuario?.email || "" };
-    await login(r.usuario); // empresa nova: grava a sessão e recarrega já nela
-    return { ok: true };
+    trocandoEmpresaRef.current = true;
+    try {
+      const r = await trocarParaConvite(e.userGoogle, e.convite);
+      if (!r.ok) return { ok: false, erro: r.erro, codigo: r.codigo || "", email: e.usuario?.email || "" };
+      await login(r.usuario); // empresa nova: grava a sessão e recarrega já nela
+      return { ok: true };
+    } finally { trocandoEmpresaRef.current = false; }
   };
   const continuarNaMinhaEmpresa = async () => {
     const e = escolhaConvite;
@@ -1031,6 +1152,7 @@ export default function App() {
       setEmpresaId(eidNovo);
       if (!(await conferirCacheAntesDeAbrir(u))) return;
       marcarDonoCacheLocal(eidNovo,u.firebaseUid);
+      descartarRevogacaoPendente(eidNovo,u.firebaseUid); // readmitido: a limpeza marcada antes não vale mais
     }
     suspenderPersistencia(false);
     setCacheBloqueado(null);
@@ -1047,6 +1169,9 @@ export default function App() {
       await store.set("usuarios", upsertUsuarioLista(lista, u));
       await store.set("usuarioLogado", u);
       localStorage.setItem("_kmzero_sessao", "1");
+      // A página velha ainda vive alguns instantes depois do reload(): sem isto, os efeitos dela gravam as
+      // listas vazias da memória por cima do que só existe neste aparelho.
+      suspenderPersistencia(true);
       window.location.reload();
       return;
     }
@@ -1107,10 +1232,11 @@ export default function App() {
     confirmar("Sair da conta?\n\nPara entrar de novo você vai precisar de internet e da mesma conta Google.", () => sairDaConta());
   };
   const trabObra = trabalhadores.filter(t => mesmoId(t.obraId, obraAtual?.id));
+  // Na empresa real o encarregado só recebe o ponto da própria obra; na demo (&perfil=campo) o dia tem todas
+  const presencasDoCampo = modoDemo ? Object.fromEntries(Object.entries(presencasHoje).filter(([id]) => trabObra.some(t => mesmoId(t.id, id)))) : presencasHoje;
 
   const todoEstado = { obras, trabalhadores, equips, pedidos, historico, usuarios, mensagens, diario, ativos, abastecimentos, ferias, rdosEmitidos, empresa, produtividade, recebimentos, movimentacoes, ferramentas, links, adiantamentos, manutencoes, folhasSalvas, cronogramas, movEquip, despesasAvulsas, fotosObras, fornecedores, clientes };
 
-  // Aprovar movimentação: se for "definitivo" muda obra do trabalhador
   const salvarManutencao = (m) => {
     setManut(ms => {
       const existe = ms.find(x => mesmoId(x.id, m.id));
@@ -1120,12 +1246,43 @@ export default function App() {
   };
 
   const aprovarMov = (m) => {
+    const hoje = hojeStr();
     setMov(ms => ms.map(x => mesmoId(x.id, m.id) ? { ...x, status: "Aprovado" } : x));
-    if (m.tipo === "definitivo") {
-      setTrab(ts => ts.map(t => mesmoId(t.id, m.trabId) ? { ...t, obraId: m.obraDestino } : t));
-    }
-    // Para "hoje" registramos transferência temporária no histórico (apenas marca)
+    // "hoje" muda a obra só por um dia (volta sozinho, ver abaixo); o resto é definitivo
+    setTrab(ts => ts.map(t => mesmoId(t.id, m.trabId) ? transferir(t, m, hoje) : t));
+    // Ponto de hoje já lançado na obra de origem: passa para a de destino, senão a nuvem recusa a correção do encarregado de lá.
+    // Só a obra muda: o que o escritório já corrigiu continua travado para o encarregado.
+    if (historico[hoje]?.[m.trabId]) mudarObraDoPontoNuvem(`${hoje}_${m.trabId}`, m.obraDestino);
   };
+
+  // Quem foi transferido "apenas hoje" volta para a obra de casa. Quem devolve é a rotina da noite do servidor
+  // (api/_lib/emprestimoPessoal.js); se ela não rodou, o primeiro aparelho do escritório que abrir no dia seguinte
+  // (o encarregado não pode gravar a ficha). Vale também com o app aberto na virada do dia e quando o sinal volta.
+  const [conferencia, setConferencia] = useState(() => ({ dia: hojeStr() }));
+  useEffect(() => {
+    const conferir = () => setConferencia({ dia: hojeStr() });
+    const relogio = setInterval(conferir, 5 * 60 * 1000);
+    document.addEventListener("visibilitychange", conferir);
+    window.addEventListener("online", conferir);
+    return () => { clearInterval(relogio); document.removeEventListener("visibilitychange", conferir); window.removeEventListener("online", conferir); };
+  }, []);
+  const cuidaDaEquipe = !carregando && !!usuario && temAreaDados(usuario, "equipe");
+  const devolvendoRef = useRef(new Set());
+  useEffect(() => {
+    if (!cuidaDaEquipe) return;
+    if (!syncAtivo) { if (modoDemo) setTrab(ts => voltarEmprestados(ts, conferencia.dia)); return; }
+    trabalhadores.filter(t => t.obraTemporaria?.dia < conferencia.dia && !devolvendoRef.current.has(String(t.id))).forEach(t => {
+      devolvendoRef.current.add(String(t.id));
+      devolverEmprestadoNuvem(t.id, conferencia.dia).finally(() => devolvendoRef.current.delete(String(t.id)));
+    });
+  }, [cuidaDaEquipe, syncAtivo, modoDemo, trabalhadores, conferencia]);
+  // Foto de ficha que ficou guardada aqui quando um acesso foi desativado: volta para a ficha (saidaSegura.js)
+  useEffect(() => {
+    if (cuidaDaEquipe && syncAtivo) setTrab(ts => devolverFotosDaFicha(empresaIdState, ts));
+  }, [cuidaDaEquipe, syncAtivo, empresaIdState, trabalhadores]);
+
+  // Situação dos equipamentos marcada no fechamento do dia (só o status: é o que o encarregado pode gravar)
+  const salvarStatusEquips = (situacao) => setEquips(es => es.map(e => situacao[e.id] && situacao[e.id] !== e.status ? { ...e, status: situacao[e.id] } : e));
 
   // Movimentação de Equipamentos
   const movEquipSolicitar = (m) => {
@@ -1210,6 +1367,33 @@ export default function App() {
     setTela("avisos");
   }, [carregando, usuario?.firebaseUid]);
 
+  /* Botãozinho de tutorial ao lado do título: abre o vídeo da tela atual (BotaoTutorial). */
+  const [videoAberto, setVideoAberto] = useState(false);
+  const tutorialCtx = useMemo(() => ({ tutorial: tutorialDaTela(tela, usuario), abrir: () => setVideoAberto(true) }), [tela, usuario]);
+  const fecharVideo = useCallback(() => setVideoAberto(false), []);
+  useEffect(() => { setVideoAberto(false); }, [tela]);
+
+  /* TOUR DE APRESENTAÇÃO (lib/tour.js, components/TourApresentacao.jsx): { modo, indice } ou null.
+     Guarda a parada para continuar depois; concluir apaga. Trocar de pessoa encerra. */
+  const [tour, setTour] = useState(null);
+  const passosTour = useMemo(() => (tour ? passosDoTour(usuario, tour.modo) : []), [tour?.modo, usuario]);
+  const iniciarTour = (modo = "completo", id) => {
+    const i = passosDoTour(usuario, modo).findIndex(p => p.id === id);
+    setTour({ modo, indice: Math.max(0, i) });
+  };
+  const irNoTour = indice => { setTour(t => t && { ...t, indice }); gravarProgresso({ modo: tour.modo, id: passosTour[indice]?.id }); };
+  const fecharTour = concluiu => { setTour(null); if (concluiu) { gravarProgresso(null); setTela("tutoriais"); } };
+  useEffect(() => { if (!usuario) setTour(null); }, [usuario]);
+  useEffect(() => {
+    if (carregando || !usuario) return;
+    const qs = new URLSearchParams(window.location.search);
+    if (!qs.has("tour")) return;
+    const modo = qs.get("tour") === "rapido" ? "rapido" : "completo";
+    qs.delete("tour");
+    window.history.replaceState(window.history.state, "", window.location.pathname + (qs.toString() ? `?${qs}` : ""));
+    iniciarTour(modo);
+  }, [carregando, usuario?.id]);
+
   // Splash único: o .loading-splash de app/index.html (fora do #root) cobre a tela até os
   // dados locais carregarem. Aqui só o fade-out — mínimo 600 ms desde a abertura da página,
   // para não piscar quando o cache é rápido. Nada de segundo splash em React.
@@ -1251,10 +1435,10 @@ export default function App() {
   // (permissoesDados: diário, produtividade, recebimento e transferência de equipamento da própria obra;
   // mensagens próprias). Estão no menu do escritório, mas não são só do gestor: sem esta lista o
   // encarregado caía em "Acesso restrito" ao tocar em Diário de Obra para ditar o relato.
-  const TELAS_CAMPO_ENCARREGADO = new Set(["avisos", "diario", "produtividade", "recebimento", "mov_equip", "mensagens"]);
+  const TELAS_CAMPO_ENCARREGADO = new Set(["avisos", "diario", "produtividade", "recebimento", "mov_equip", "mensagens", "tutoriais"]);
   const TELAS_GESTOR = new Set([
     ...[...TODAS_TELAS_MENU].filter(t => !TELAS_CAMPO_ENCARREGADO.has(t)),
-    "folha", "trab_detalhe", "pedido_detalhe", "mov_pess_detalhe", "mov_equip_detalhe", "anexos_obra", "minha_conta",
+    "folha", "trab_detalhe", "pedido_detalhe", "mov_pess_detalhe", "anexos_obra", "minha_conta",
   ]);
 
   // Se for encarregado e tentar acessar tela do gestor, bloqueia
@@ -1312,16 +1496,16 @@ export default function App() {
       case "convite_empresa": return escolhaConvite
         ? <TelaConviteOutraEmpresa usuario={escolhaConvite.usuario} convite={escolhaConvite.convite} onEntrar={entrarNoConvite} onContinuar={continuarNaMinhaEmpresa} />
         : <TelaEntrar onGoogle={concluirLoginGoogle} erroInicial={erroEntrada} />;
-      case "home":       return <TelaHome obra={obraAtual} usuario={usuario} mensagens={mensagens} trabalhadores={trabObra} presencasHoje={presencasHoje} avisosNaoLidos={avisosNaoLidos} onNav={setTela} onLogout={logout} />;
-      case "fluxo":      return <FluxoEncarregado obra={obraAtual} trabalhadores={trabObra} equips={equips} ativos={ativos} abastecimentos={abastecimentos} pedidos={pedidos} diario={diario} usuario={usuario} empresa={empresa} historico={historico} rdosEmitidos={rdosEmitidos} fotosObras={fotosObras} onBack={voltar} onSavePresencas={salvarPresencas} onAutoEmitirRDO={emitirRDOSync} onSalvarFotoObra={salvarFotoObraSync} />;
+      case "home":       return <TelaHome obra={obraAtual} usuario={usuario} mensagens={mensagens} trabalhadores={trabObra} presencasHoje={presencasDoCampo} avisosNaoLidos={avisosNaoLidos} onNav={setTela} onLogout={logout} />;
+      case "fluxo":      return <FluxoEncarregado obra={obraAtual} trabalhadores={trabObra} equips={equips} ativos={ativos} abastecimentos={abastecimentos} pedidos={pedidos} diario={diario} usuario={usuario} empresa={empresa} historico={historico} rdosEmitidos={rdosEmitidos} fotosObras={fotosObras} onBack={voltar} onSavePresencas={salvarPresencas} onAutoEmitirRDO={emitirRDOSync} onSalvarFotoObra={salvarFotoObraSync} onSalvarStatusEquips={salvarStatusEquips} />;
       case "material":   return <TelaMaterial obra={obraAtual} usuario={usuario} onBack={voltar} onAddPedido={criarPedidoSync} />;
       case "fotos_solo": return <TelaFotos obra={obraAtual} usuario={usuario} totalFotosObra={ultimoNumeroFotoObra(fotosObras, obraAtual?.id)} onBack={voltar} onSalvar={salvarFotoObraSync} />;
-      case "galeria":    return <TelaGaleria obras={obras} fotos={fotosObras} usuario={usuario} onBack={voltar} onRemover={id => setFotosObras(fs => fs.filter(f => !mesmoId(f.id, id)))} />;
+      case "galeria":    return <TelaGaleria obras={obras} fotos={fotosObras} usuario={usuario} onBack={voltar} onRemover={removerFotoObra} />;
       case "fornecedores": return <TelaFornecedores fornecedores={fornecedores} onBack={voltar} onAdd={f => setFornecedores(fs => [...fs, f])} onEditar={f => setFornecedores(fs => fs.map(x => mesmoId(x.id, f.id) ? f : x))} onRemover={id => setFornecedores(fs => fs.filter(x => !mesmoId(x.id, id)))} />;
       case "equip_solo": return <TelaEquip obra={obraAtual} equips={equips} onBack={voltar} onSaveEquips={updated => setEquips(es => es.map(e => { const u = updated.find(u => mesmoId(u.id, e.id)); return u || e; }))} />;
       case "diario":     return <TelaDiario key={`${empresaIdState}:${obraAtual?.id}:${usuario?.firebaseUid}`} obra={obraAtual} usuario={usuario} diario={diario} empresaId={empresaIdState} demo={modoDemo} fotosObras={fotosObras} onBack={voltar} onAdd={d => setDiario(ds => [d, ...ds])} onRemove={id => setDiario(ds => ds.filter(d => !mesmoId(d.id, id)))} onSalvarFotoObra={salvarFotoObraSync} />;
       case "gestor":     return <TelaPainelGestor obras={obras} trabalhadores={trabalhadores} pedidos={pedidos} equips={equips} historico={historico} mensagens={mensagens} movimentacoes={movimentacoes} manutencoes={manutencoes} cronogramas={cronogramas} movEquip={movEquip} ativos={ativos} abastecimentos={abastecimentos} empresa={empresa} usuario={usuario} rdosEmitidos={rdosEmitidos} fotosObras={fotosObras} diario={diario} avisosNaoLidos={avisosNaoLidos} onNav={setTela} onLogout={logout} onAprovar={(id, extras = {}) => mudarStatusPedidoSync(id, "Aprovado", extras)} onNegar={id => mudarStatusPedidoSync(id, "Negado")} />;
-      case "obras":      return <TelaObras usuario={usuario} usuarios={usuarios} obras={obras} clientes={clientes} trabalhadores={trabalhadores} ativos={ativos} equips={equips} ferramentas={ferramentas} pedidos={pedidos} abastecimentos={abastecimentos} manutencoes={manutencoes} cronogramas={cronogramas} historico={historico} recebimentos={recebimentos} rdosEmitidos={rdosEmitidos} obraSelecionadaId={contextoTela.obraId} onSelecionarObra={id => navegacao.setContexto(id == null ? {} : {obraId:id})} onBack={voltar} onAdd={o => setObras(os => [...os, o])} onEditar={o => setObras(os => os.map(x => mesmoId(x.id, o.id) ? o : x))} onRemover={id => setObras(os => os.filter(o => !mesmoId(o.id, id)))} onNav={destino => setTela(destino,contextoTela.obraId == null ? {} : {obraId:contextoTela.obraId})} onNavAnexos={(obra) => { setObraAnexos(obra); setTela("anexos_obra",{obraId:obra.id}); }} />;
+      case "obras":      return <TelaObras usuario={usuario} usuarios={usuarios} obras={obras} clientes={clientes} trabalhadores={trabalhadores} ativos={ativos} equips={equips} ferramentas={ferramentas} pedidos={pedidos} abastecimentos={abastecimentos} manutencoes={manutencoes} cronogramas={cronogramas} historico={historico} recebimentos={recebimentos} rdosEmitidos={rdosEmitidos} despesasAvulsas={despesasAvulsas} obraSelecionadaId={contextoTela.obraId} onSelecionarObra={id => navegacao.setContexto(id == null ? {} : {obraId:id})} onBack={voltar} onAdd={o => setObras(os => [...os, o])} onEditar={o => setObras(os => os.map(x => mesmoId(x.id, o.id) ? o : x))} onRemover={id => setObras(os => os.filter(o => !mesmoId(o.id, id)))} onNav={destino => setTela(destino,contextoTela.obraId == null ? {} : {obraId:contextoTela.obraId})} onNavAnexos={(obra) => { setObraAnexos(obra); setTela("anexos_obra",{obraId:obra.id}); }} />;
       case "cronograma": return <TelaCronograma obraInicialId={contextoTela.obraId} obras={obras} cronogramas={cronogramas} onBack={voltar} onSalvar={(obraId, etapas) => setCronog(c => ({ ...c, [obraId]: etapas }))} />;
       case "cronograma_pro": return <TelaCronogramaPro obraInicialId={contextoTela.obraId} obras={obras} cronogramas={cronogramas} onBack={voltar} onSalvar={(obraId, etapas) => setCronog(c => ({ ...c, [obraId]: etapas }))} />;
       case "mov_equip":  return <TelaMovEquip obras={obras} equips={equips} ferramentas={ferramentas} movEquip={movEquip} usuario={usuario} onBack={voltar} onSolicitar={movEquipSolicitar} onAprovar={movEquipAprovar} onNegar={movEquipNegar} onDevolver={movEquipDevolver} onVerDetalhe={m => { setMovEquipSel(m); setTela("mov_equip_detalhe"); }} />;
@@ -1335,10 +1519,10 @@ export default function App() {
         setTrab(ts => ts.filter(t => !mesmoId(t.id, id)));
         // Verifica se tem usuário com mesmo nome (login no sistema)
         if (trab) {
-          const usuarioVinculado = usuarios.find(u => u.nome.toLowerCase().trim() === trab.nome.toLowerCase().trim() && u.perfil !== "gestor");
+          const usuarioVinculado = usuarios.find(u => nomeBusca(u) && nomeBusca(u) === nomeBusca(trab) && u.perfil !== "gestor");
           if (usuarioVinculado) {
             setTimeout(() => {
-              confirmar(`Também desativar o ACESSO AO APP de "${trab.nome}"?\n\n(Ela não conseguirá mais entrar com o Google)`, () => {
+              confirmar(`Também desativar o ACESSO AO APP de "${trab.nome}"?\n\n(Ela não conseguirá mais entrar com o Google, e os dados da empresa saem do aparelho dela)`, () => {
                 if (usuarioVinculado.convite || !usuarioVinculado.firebaseUid) return;
                 definirAcessoAtivo(usuarioVinculado.firebaseUid, false);
               });
@@ -1355,7 +1539,7 @@ export default function App() {
       case "pedido_detalhe": return pedidoSelecionado ? <TelaPedidoDetalhe pedido={pedidos.find(x => mesmoId(x.id, pedidoSelecionado.id)) || pedidoSelecionado} obras={obras} empresa={empresa} onBack={voltar} onAprovar={(id, extras = {}) => mudarStatusPedidoSync(id, "Aprovado", extras)} onNegar={id => mudarStatusPedidoSync(id, "Negado")} onRemover={removerPedidoSync} onEditar={editarPedidoSync} /> : <TelaPedidos obras={obras} pedidos={pedidos} empresa={empresa} onBack={voltar} onVerDetalhe={p => { setPedidoSelecionado(p); setTela("pedido_detalhe"); }} onAprovar={(id, extras = {}) => mudarStatusPedidoSync(id, "Aprovado", extras)} onNegar={id => mudarStatusPedidoSync(id, "Negado")} onRemover={removerPedidoSync} />;
       case "mapa":       return <TelaMapa obras={obras} trabalhadores={trabalhadores} onBack={voltar} onEditar={() => setTela("obras")} />;
       case "clientes":  return <TelaClientes clientes={clientes} onBack={voltar} onAdd={c => setClientes(cs => [...cs, c])} onEditar={c => setClientes(cs => cs.map(x => mesmoId(x.id, c.id) ? c : x))} onRemover={id => setClientes(cs => cs.filter(x => !mesmoId(x.id, id)))} />;
-      case "trab_detalhe": return <TelaTrabalhadorDetalhe trabalhador={trabSelecionado} obras={obras} historico={historico} rdosEmitidos={rdosEmitidos} empresa={empresa} usuario={usuario} onBack={voltar} onEditar={editarTrabalhador} onEditarPresenca={editarPresencaDia} />;
+      case "trab_detalhe": return <TelaTrabalhadorDetalhe trabalhador={trabalhadores.find(x => mesmoId(x.id, trabSelecionado?.id)) || trabSelecionado} obras={obras} historico={historico} rdosEmitidos={rdosEmitidos} empresa={empresa} usuario={usuario} onBack={voltar} onEditar={editarTrabalhador} onEditarPresenca={editarPresencaDia} />;
       case "avisos":     return <TelaAvisos usuario={usuario} usuarios={usuarios} obras={obras} avisos={avisosVisiveis} ultimaLeitura={ultimaLeituraAvisos} onEnviar={enviarAviso} onMarcarLidos={marcarAvisosLidosAgora} onNav={setTela} onBack={voltar} />;
       case "mensagens":  return <TelaMensagens usuario={usuario} usuarios={usuarios} mensagens={mensagens} onBack={voltar} onEnviar={enviarMensagemSync} onMarcarLida={marcarLidaSync} />;
       case "calendario": return <TelaCalendario obras={obras} trabalhadores={trabalhadores} historico={historico} onBack={voltar} />;
@@ -1363,19 +1547,20 @@ export default function App() {
       case "ativos":     return <TelaAtivos obras={obras} ativos={ativos} abastecimentos={abastecimentos} onBack={voltar} onAdd={a => setAtivos(as => [...as, a])} onEditar={a => setAtivos(as => as.map(x => mesmoId(x.id, a.id) ? a : x))} onRemover={id => setAtivos(as => as.filter(a => !mesmoId(a.id, id)))} onAbastecer={a => setAbast(abs => [a, ...abs])} />;
       case "frota":      return <TelaFrota obras={obras} ativos={ativos} abastecimentos={abastecimentos} onBack={voltar} onNav={setTela} />;
       case "pagamentos": return <TelaPagamentos obras={obras} onBack={voltar} onEditarObra={o => setObras(os => os.map(x => mesmoId(x.id, o.id) ? o : x))} />;
-      case "custos":     return <TelaCustos obras={obras} trabalhadores={trabalhadores} historico={historico} ativos={ativos} abastecimentos={abastecimentos} pedidos={pedidos} despesasAvulsas={despesasAvulsas} onBack={voltar} />;
+      case "custos":     return <TelaCustos obras={obras} trabalhadores={trabalhadores} historico={historico} abastecimentos={abastecimentos} pedidos={pedidos} despesasAvulsas={despesasAvulsas} rdosEmitidos={rdosEmitidos} onBack={voltar} />;
       case "despesas":   return <TelaDespesasAvulsas obras={obras} despesas={despesasAvulsas} onBack={voltar} onAdd={d => setDespesasAvulsas(arr => [d, ...arr])} onEditar={d => setDespesasAvulsas(arr => arr.map(x => mesmoId(x.id, d.id) ? d : x))} onRemover={id => setDespesasAvulsas(arr => arr.filter(x => !mesmoId(x.id, id)))} />;
       case "ferias":     return <TelaFerias obras={obras} trabalhadores={trabalhadores} ferias={ferias} onBack={voltar} onAdd={f => setFerias(fs => [...fs, f])} onRemove={id => setFerias(fs => fs.filter(f => !mesmoId(f.id, id)))} />;
       case "rdo":        return <TelaRDO obras={obras} trabalhadores={trabalhadores} ativos={ativos} abastecimentos={abastecimentos} pedidos={pedidos} historico={historico} diario={diario} usuario={usuario} empresa={empresa} rdosEmitidos={rdosEmitidos} recebimentos={recebimentos} fotosObras={fotosObras} despesasAvulsas={despesasAvulsas} movimentacoes={movimentacoes} movEquip={movEquip} produtividade={produtividade} cronogramas={cronogramas} onBack={voltar} onEmitirRDO={emitirRDOSync} onUpdateRDO={updateRDOSync} onRemoveRDO={removeRDOSync} podeCriarRdoDia={ehAdministrador} obraInicialId={contextoTela.obraId} diaInicial={contextoTela.dia} />;
-      case "empresa":    return <TelaConfigEmpresa empresa={empresa} onSave={setEmpresa} onBack={voltar} />;
+      case "empresa":    return <TelaConfigEmpresa empresa={empresa} onSave={mudou => setEmpresa(e => ({ ...e, ...mudou }))} onBack={voltar} />;
       case "minha_conta": return <TelaMinhaConta usuario={usuario} empresa={empresa} demo={modoDemo} onBack={voltar} onLogout={logout} />;
-      case "ajuda":      return <TelaAjuda empresa={empresa} onBack={voltar} />;
+      case "ajuda":      return <TelaAjuda empresa={empresa} onBack={voltar} onTutoriais={() => setTela("tutoriais")} />;
+      case "tutoriais":  return <TelaTutoriais usuario={usuario} onBack={voltar} onNav={setTela} onTour={iniciarTour} />;
       case "acessos":    return <TelaAcessosApp usuario={usuario} usuarios={usuarios} obras={obras} empresa={empresa} demo={modoDemo} donoUid={modoDemo ? donoDemo : donoUid} onBack={voltar} />;
       case "produtividade": return <TelaProdutividade obras={obras} usuario={usuario} produtividade={produtividade} onBack={voltar} onAdd={p => setProd(ps => [p, ...ps])} onRemove={id => setProd(ps => ps.filter(p => !mesmoId(p.id, id)))} />;
       case "recebimento":   return <TelaRecebimento obras={obras} pedidos={pedidos} usuario={usuario} recebimentos={recebimentos} onBack={voltar} onAdd={r => setReceb(rs => [r, ...rs])} />;
       case "folha": // alias antigo ("Folha Mensal"): o menu e os tiles apontam para folha_quinzenal
-      case "folha_quinzenal": return <TelaFolhaQuinzenal obras={obras} trabalhadores={trabalhadores} historico={historico} adiantamentos={adiantamentos} abastecimentos={abastecimentos} ativos={ativos} empresa={empresa} onBack={voltar} onSalvarFolha={f => setFolhasSalvas(fs => [f, ...fs])} onMarcarPago={(t, novaData) => editarTrabalhador({ ...t, ultimoPagamento: novaData })} onMarcarValesDescontados={marcarValesDescontados} />;
-      case "hist_folha":      return <TelaHistFolha obras={obras} trabalhadores={trabalhadores} folhasSalvas={folhasSalvas} onBack={voltar} onRemover={id => { setFolhasSalvas(fs => fs.filter(f => !mesmoId(f.id, id))); setAdiant(ads => ads.map(a => mesmoId(a.folhaId, id) ? { ...a, descontadoEm: null, folhaId: null, folhaPeriodo: null, descontado: false } : a)); }} />;
+      case "folha_quinzenal": return <TelaFolhaQuinzenal obras={obras} trabalhadores={trabalhadores} historico={historico} adiantamentos={adiantamentos} abastecimentos={abastecimentos} ativos={ativos} rdosEmitidos={rdosEmitidos} empresa={empresa} folhasSalvas={folhasSalvas} onBack={voltar} onSalvarFolha={f => setFolhasSalvas(fs => [f, ...fs])} onMarcarPago={(t, novaData) => editarTrabalhador({ ...t, ultimoPagamento: novaData })} onMarcarValesDescontados={marcarValesDescontados} />;
+      case "hist_folha":      return <TelaHistFolha obras={obras} trabalhadores={trabalhadores} folhasSalvas={folhasSalvas} onBack={voltar} onRemover={id => { setFolhasSalvas(fs => fs.filter(f => !mesmoId(f.id, id))); setAdiant(ads => desfazerDescontosDaFolha(ads, id)); }} />;
       case "manutencao":      return <TelaManutencao obras={obras} ativos={ativos} ferramentas={ferramentas} equips={equips} manutencoes={manutencoes} onBack={voltar} onAdd={salvarManutencao} onRemover={id => setManut(ms => ms.filter(m => !mesmoId(m.id, id)))} />;
       case "solicitar_mov": return <TelaSolicitarMov obras={obras} trabalhadores={trabalhadores} usuario={usuario} onBack={voltar} onSolicitar={m => setMov(ms => [m, ...ms])} />;
       case "aprovar_mov":   return <TelaAprovarMov obras={obras} trabalhadores={trabalhadores} movimentacoes={movimentacoes} onBack={voltar} onAprovar={aprovarMov} onNegar={id => setMov(ms => ms.map(m => mesmoId(m.id, id) ? { ...m, status: "Negado" } : m))} onVerDetalhe={m => { setMovPessSel(m); setTela("mov_pess_detalhe"); }} />;
@@ -1388,15 +1573,34 @@ export default function App() {
       case "contatos":      return <TelaContatos obras={obras} trabalhadores={trabalhadores} usuarios={usuarios} onBack={voltar} onVerTrabalhador={verTrabalhador} />;
       case "adiantamentos": return <TelaAdiantamentos obras={obras} trabalhadores={trabalhadores} adiantamentos={adiantamentos} onBack={voltar} onAdd={a => setAdiant(ads => [a, ...ads])} onRemove={id => setAdiant(ads => ads.filter(a => !mesmoId(a.id, id)))} />;
       case "backup":     return <TelaBackup todoEstado={todoEstado} onRestaurar={restaurarBackup} onBack={voltar} />;
-      case "anexos_obra": return obraAnexos ? <TelaAnexosObra obra={obraAnexos} usuario={usuario} onBack={voltar} /> : <TelaObras usuario={usuario} usuarios={usuarios} obras={obras} trabalhadores={trabalhadores} ativos={ativos} equips={equips} ferramentas={ferramentas} pedidos={pedidos} abastecimentos={abastecimentos} manutencoes={manutencoes} cronogramas={cronogramas} historico={historico} recebimentos={recebimentos} rdosEmitidos={rdosEmitidos} onBack={voltar} onAdd={o => setObras(os => [...os, o])} onEditar={o => setObras(os => os.map(x => mesmoId(x.id, o.id) ? o : x))} onRemover={id => setObras(os => os.filter(o => !mesmoId(o.id, id)))} onNav={setTela} />;
+      case "anexos_obra": return obraAnexos ? <TelaAnexosObra obra={obraAnexos} usuario={usuario} onBack={voltar} /> : <TelaObras usuario={usuario} usuarios={usuarios} obras={obras} trabalhadores={trabalhadores} ativos={ativos} equips={equips} ferramentas={ferramentas} pedidos={pedidos} abastecimentos={abastecimentos} manutencoes={manutencoes} cronogramas={cronogramas} historico={historico} recebimentos={recebimentos} rdosEmitidos={rdosEmitidos} despesasAvulsas={despesasAvulsas} onBack={voltar} onAdd={o => setObras(os => [...os, o])} onEditar={o => setObras(os => os.map(x => mesmoId(x.id, o.id) ? o : x))} onRemover={id => setObras(os => os.filter(o => !mesmoId(o.id, id)))} onNav={setTela} />;
 
       case "zerar_tudo": return <TelaZerarTudo
         onBack={voltar}
-        onZerar={() => {
+        nuvem={!modoDemo && !!usuario?.firebaseUid && !!empresaIdState}
+        ehDono={!!donoUid && donoUid === usuario?.firebaseUid}
+        nomeEmpresa={empresa?.nomeFantasia || empresa?.razaoSocial || ""}
+        onExcluirEmpresa={async confirmacao => {
+          excluindoEmpresaRef.current = true;
+          suspenderPersistencia(true); // nada regrava a empresa enquanto ela é apagada
+          const r = await excluirEmpresaNuvem({ confirmacao, backupBaixado: true });
+          if (!r.ok) { excluindoEmpresaRef.current = false; suspenderPersistencia(false); return r; }
+          alert(`✅ Empresa excluída.\n\n${r.pessoas} acesso(s) e ${r.arquivos} arquivo(s) saíram da nuvem, com todos os dados. Este aparelho será limpo agora.`);
+          await revogarSessaoLocal(usuario);
+          window.location.reload();
+          return r;
+        }}
+        onZerar={async () => {
+          const comNuvem = !modoDemo && !!usuario?.firebaseUid && !!empresaIdState;
+          if (comNuvem) {
+            const r = await apagarLancamentosNaNuvem();
+            if (!r.ok) return r;
+          }
           setHistorico({});
           setRdos([]);
           setPedidos([]);
-          setFotosObras([]);
+          // Fotos ficam de fora: este caminho nunca as apagou na nuvem (voltavam na hora).
+          // Foto enviada se apaga na Galeria, que agora apaga de verdade.
           setDespesasAvulsas([]);
           setMov([]);
           setMovEquip([]);
@@ -1406,10 +1610,12 @@ export default function App() {
           setAbast([]);
           setProd([]);
           setFolhasSalvas([]);
-          setMensagens([]);
+          // Mensagens: as regras da nuvem não deixam apagar (voltariam na hora). Só saem onde não há nuvem.
+          if (!comNuvem) setMensagens([]);
           setManut([]);
-          alert("✅ Tudo zerado!\n\nO app está pronto pra começar do zero com dados reais.");
+          alert(`✅ Lançamentos apagados!\n\nO app está pronto pra começar do zero com dados reais.${comNuvem ? "\n\nUma cópia de tudo ficou guardada na nuvem antes de apagar.\n\nContinuam: as mensagens e as fotos já enviadas (fotos se apagam na Galeria)." : ""}`);
           voltar();
+          return { ok: true };
         }}
         onResetTotal={() => {
           try {
@@ -1428,6 +1634,11 @@ export default function App() {
       />;
 
       case "gerar_simulacao": return <TelaGerarSimulacao onGerar={() => {
+        // A simulação TROCA as listas, e a troca sobe para a equipe toda: em empresa com lançamento de verdade não roda
+        if (!modoDemo && usuario?.firebaseUid && (rdosEmitidos.length || pedidos.length || Object.keys(historico).length || despesasAvulsas.length || adiantamentos.length)) {
+          alert("⚠️ Esta empresa já tem lançamentos. A simulação apagaria os dados reais e só pode ser usada em empresa vazia ou na demonstração.\n\nNada foi alterado.");
+          return;
+        }
         confirmar("⚠️ ATENÇÃO!\n\nIsto vai SUBSTITUIR todos os RDOs, pedidos, fotos, despesas, presenças, etc. por dados FICTÍCIOS.\n\n☁️ Com a nuvem ativa, isso vai para a NUVEM e para TODOS os aparelhos da empresa.\n\nUse apenas numa empresa de teste.\n\nDeseja continuar?", () => {
           const sim = gerarDadosMes30Dias();
           // Lista de exemplo (fictícia) só entra aqui, e só se a empresa ainda não tiver os seus
@@ -1517,8 +1728,11 @@ export default function App() {
   return (
     <UsuarioContext.Provider value={usuarioCtx}>
     <EscritorioContext.Provider value={escritorioCtx}>
+    <TutorialContext.Provider value={tutorialCtx}>
     <div className={modoDemo ? "km-demo" : undefined} style={{ fontFamily: DEFAULT_FONT, backgroundColor: T.fundoExterno, minHeight: "100vh", display: "flex", justifyContent: "center", alignItems: "flex-start" }}>
       <style>{`
+        .km-botao-tutorial:hover { background: rgba(127,127,127,0.24) !important; }
+        .km-botao-tutorial:focus-visible { outline: 2px solid #2fbd6e; outline-offset: 1px; }
         /* Modo demonstração: a faixa fixa de 32 px no topo empurra a barra de página (sticky) */
         .km-demo .km-barra-pagina { top: 32px !important; }
         @media (max-width: 479px) { .km-faixa-demo-longo { display: none; } }
@@ -1582,7 +1796,7 @@ export default function App() {
           .km-tela-transicao { animation: none; }
         }
       `}</style>
-      {modoDemo && <FaixaDemo onSair={sairDemo} />}
+      {modoDemo && <FaixaDemo onSair={sairDemo} onTour={usuario && !telaEntrada && !tour ? () => iniciarTour("completo") : null} />}
       {avisoAcesso && (
         <div key={avisoAcesso} className="km-aviso-acesso" role="status" onClick={() => setAvisoAcesso(null)} style={{
           position: "fixed", top: `calc(env(safe-area-inset-top, 0px) + ${modoDemo ? 44 : 12}px)`, left: "50%", transform: "translateX(-50%)", zIndex: 10001,
@@ -1635,7 +1849,10 @@ export default function App() {
           </div>
         </div>
       )}
+      {videoAberto && tutorialCtx.tutorial && <PlayerTutorial tutorial={tutorialCtx.tutorial} onClose={fecharVideo} onVerTodos={usuario && !TELAS_COM_PREENCHIMENTO.has(tela) ? () => { fecharVideo(); setTela("tutoriais"); } : null} />}
+      {tour && usuario && !telaEntrada && <TourApresentacao passos={passosTour} indice={Math.min(tour.indice, passosTour.length - 1)} tela={tela} onIndice={irNoTour} onNav={setTela} onFechar={fecharTour} />}
     </div>
+    </TutorialContext.Provider>
     </EscritorioContext.Provider>
     </UsuarioContext.Provider>
   );

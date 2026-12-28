@@ -1,16 +1,19 @@
 import { MODELOS_CRONOGRAMA } from "./equipe.jsx";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend } from "recharts";
-import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T } from "../theme.js";
+import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T, ACAO, N, DISPLAY_FONT } from "../theme.js";
 import { useTema } from "../lib/useTema.js";
-import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm, dataLocalIso, precoAlim, somaAlim } from "../utils.js";
+import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm, dataLocalIso, precoAlim, somaAlim, veioTrabalhar } from "../utils.js";
 import { cloudRefs, enviarFotoNuvem, observarFotosNuvem, semUndefined, enviarDocNuvem, removerDocNuvem, observarColecaoNuvem, store } from "../lib/store.js";
 import { FILE_DB_VERSION, FILE_STORE_NAME, openFileDB, fileStore, lerArquivoComoBase64, formatarTamanhoBytes, iconePorTipoArquivo } from "../lib/fileStore.js";
 import { carregarScript, carregarPDFLibs, KM_PDF_PAGE_CSS, KM_PDF_CSS, gerarHeaderHTML, gerarFooterHTML, gerarAssinaturasHTML, fmtQtd, abrirOuBaixarHTML } from "../lib/pdf.js";
 import { DEFAULT_FORNECEDORES, DEFAULT_OBRAS, DEFAULT_TRABALHADORES, gerarDadosMes30Dias, DEFAULT_EQUIPS, CARGOS, detectarUnidade, CATALOGO_KM_FULL, CAT_KM_BUSCA, CAT_KM_CATEGORIAS, CAT_KM_SUBCATEGORIAS, MATERIAIS_BANCO_DETALHADO, MATERIAIS_BANCO, MATERIAIS, CATALOGO_FROTA, CATALOGO_FROTA_NOMES, CATALOGO_EQUIPAMENTOS, CATALOGO_EQUIPAMENTOS_NOMES, MATERIAL_INFO, EQUIP_COLOR, STATUS_COLOR, EMPRESA_TEMPLATE, DEFAULT_FUNC_ESCRITORIO, DEFAULT_ATIVOS, VALOR_HORA_CARGO } from "../data/catalogos.js";
-import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade } from "../components/ui.jsx";
+import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade, IconeLapis, IconeLixeira } from "../components/ui.jsx";
 import { normId, mesmoId } from "../lib/ids.js";
+import { jornadaDoDia, horasExtrasDoDia, adicionalHE, custoMaoDeObra, numeroBR } from "../lib/folha.js";
 import { PreviaRDO } from "../components/PreviaRDO.jsx";
+import { mesclarObservacoesRelato } from "../components/BotaoDitado.jsx";
+import { dataBr } from "../lib/datas.js";
 
 export function TelaCronograma({ obras, cronogramas, obraInicialId, onBack, onSalvar, empresa: empresaProp }) {
   const [obraId, setObraId] = useState(() => obras.find(o => mesmoId(o.id,obraInicialId))?.id ?? obras[0]?.id ?? 1);
@@ -103,8 +106,8 @@ export function TelaCronograma({ obras, cronogramas, obraInicialId, onBack, onSa
       <style>
         ${KM_PDF_PAGE_CSS}
         ${KM_PDF_CSS}
-        .quadro tbody tr.total td { background: #fff7df; }
-        .quadro td .obs { display: block; font-size: 7.5pt; color: #5c6b73; margin-top: 1px; }
+        .quadro tbody tr.total td { background: #eaf7ef; }
+        .quadro td .obs { display: block; font-size: 7.5pt; color: #555b61; margin-top: 1px; }
       </style></head><body>
       ${gerarHeaderHTML({ tipo: "Cronograma da Obra", periodo, info_extra: `${obra.nome}${obra.local ? " · " + obra.local : ""}${obra.status ? " · " + obra.status : ""}`, empresa })}
 
@@ -146,7 +149,7 @@ export function TelaCronograma({ obras, cronogramas, obraInicialId, onBack, onSa
         {/* Card de progresso geral */}
         <div style={{ background: `linear-gradient(135deg,${NAVY},${NAVY2})`, color: "#fff", borderRadius: 14, padding: 16, marginBottom: 12 }}>
           <div style={{ fontSize: 11, opacity: 0.85 }}>Progresso geral da obra</div>
-          <div style={{ fontSize: 36, fontWeight: 900, color: GOLD }}>{progressoGeral}%</div>
+          <div style={{ fontSize: 36, fontWeight: 800, color: GOLD }}>{progressoGeral}%</div>
           <div style={{ height: 8, background: "rgba(255,255,255,0.2)", borderRadius: 4, marginTop: 8, overflow: "hidden" }}>
             <div style={{ height: "100%", width: `${progressoGeral}%`, background: GOLD, transition: "width 0.3s" }}></div>
           </div>
@@ -191,9 +194,9 @@ export function TelaCronograma({ obras, cronogramas, obraInicialId, onBack, onSa
                 <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 700, color: T.titulo, fontSize: 13, textDecoration: concluida ? "line-through" : "none" }}>{e.nome}</div>
                   <div style={{ fontSize: 10, color: T.texto2 }}>
-                    {e.inicio && new Date(e.inicio).toLocaleDateString("pt-BR")}
+                    {dataBr(e.inicio)}
                     {e.inicio && e.fim && " → "}
-                    {e.fim && new Date(e.fim).toLocaleDateString("pt-BR")}
+                    {dataBr(e.fim)}
                     {e.responsavel && ` • ${e.responsavel}`}
                   </div>
                 </div>
@@ -215,8 +218,8 @@ export function TelaCronograma({ obras, cronogramas, obraInicialId, onBack, onSa
               {e.obs && <div style={{ fontSize: 11, color: T.texto2, fontStyle: "italic", marginTop: 4, paddingLeft: 38 }}>"{e.obs}"</div>}
 
               <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-                <button onClick={() => { setEditando(e); setModal(true); }} style={{ flex: 1, padding: 6, borderRadius: 6, border: `1px solid ${BLUE}`, background: T.superficie, color: BLUE, fontWeight: 700, cursor: "pointer", fontSize: 10 }}>✏️ Editar</button>
-                <button onClick={() => removerEtapa(e.id)} style={{ padding: 6, borderRadius: 6, border: `1px solid ${RED}`, background: T.superficie, color: RED, fontWeight: 700, cursor: "pointer", fontSize: 10, width: 50 }}>🗑️</button>
+                <button onClick={() => { setEditando(e); setModal(true); }} style={{ flex: 1, padding: 6, borderRadius: 6, border: `1px solid ${T.borda2}`, background: T.superficie, color: T.acento, fontWeight: 700, cursor: "pointer", fontSize: 10 }}><IconeLapis tam={14} /> Editar</button>
+                <button title="Remover" className="km-botao-remover" onClick={() => removerEtapa(e.id)} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
               </div>
             </div>
           );
@@ -241,7 +244,7 @@ export function TelaCronograma({ obras, cronogramas, obraInicialId, onBack, onSa
             <input value={editando.responsavel || ""} onChange={ev => setEditando(e => ({ ...e, responsavel: ev.target.value }))} placeholder="Ex: Geovane" style={inputS} />
             <label style={labelS}>Observações (opcional)</label>
             <textarea value={editando.obs || ""} onChange={ev => setEditando(e => ({ ...e, obs: ev.target.value }))} rows={3} placeholder="Detalhes, obs técnicas..." style={{ ...inputS, fontFamily: "inherit" }} />
-            <Btn label="💾 SALVAR" color={GREEN} onClick={() => { if (editando.nome) salvarEtapa(editando); }} />
+            <Btn label="SALVAR" color={GREEN} onClick={() => { if (editando.nome) salvarEtapa(editando); }} />
           </>
         )}
       </Modal>
@@ -387,7 +390,7 @@ export function CurvaSChart({ pontos }) {
           <text x={px(idxHoje) + 3} y={padY + 8} fontSize="9" fill={GOLD} fontWeight="700">HOJE</text>
         </g>
       )}
-      <path d={pathPlan} fill="none" stroke="#94a3b8" strokeWidth="2" />
+      <path d={pathPlan} fill="none" stroke="#a8adb2" strokeWidth="2" />
       {pathExec && <path d={pathExec} fill="none" stroke={GOLD} strokeWidth="2.5" />}
       {pontosExec.map((p, i) => (
         <circle key={i} cx={px(pontos.indexOf(p))} cy={py(p.executado)} r="3" fill={GOLD} />
@@ -453,28 +456,28 @@ export function TelaCronogramaPro({ obras, cronogramas, obraInicialId, onBack, o
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 8, marginBottom: 12 }}>
           <div style={{ background: T.superficie, borderRadius: 10, padding: "10px 12px", borderLeft: `4px solid ${kpis.idp >= 0.95 ? GREEN : kpis.idp >= 0.85 ? ORANGE : RED}` }}>
             <div style={{ fontSize: 9, color: T.texto2, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>IDP · Prazo</div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: T.titulo, marginTop: 2 }}>{kpis.idp.toFixed(2)}</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: T.titulo, marginTop: 2 }}>{kpis.idp.toFixed(2)}</div>
             <div style={{ fontSize: 10, color: kpis.idp >= 1 ? GREEN : RED, fontWeight: 700 }}>
               {kpis.idp >= 1 ? "✓ No ritmo" : `${((1 - kpis.idp) * 100).toFixed(1)}% abaixo`}
             </div>
           </div>
           <div style={{ background: T.superficie, borderRadius: 10, padding: "10px 12px", borderLeft: `4px solid ${BLUE}` }}>
             <div style={{ fontSize: 9, color: T.texto2, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>Avanço Físico</div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: T.titulo, marginTop: 2 }}>{kpis.pctExec.toFixed(1)}%</div>
+            <div style={{ fontSize: 22, fontWeight: 800, color: T.titulo, marginTop: 2 }}>{kpis.pctExec.toFixed(1)}%</div>
             <div style={{ fontSize: 10, color: T.texto2 }}>Plan. {kpis.pctPrev.toFixed(1)}%</div>
           </div>
           <div style={{ background: T.superficie, borderRadius: 10, padding: "10px 12px", borderLeft: `4px solid ${kpis.atrasoCritico > 7 ? RED : kpis.atrasoCritico > 0 ? ORANGE : GREEN}` }}>
             <div style={{ fontSize: 9, color: T.texto2, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>Δ Crítico</div>
-            <div style={{ fontSize: 22, fontWeight: 900, color: T.titulo, marginTop: 2 }}>
+            <div style={{ fontSize: 22, fontWeight: 800, color: T.titulo, marginTop: 2 }}>
               {kpis.atrasoCritico > 0 ? `+${kpis.atrasoCritico}d` : "0d"}
             </div>
             <div style={{ fontSize: 10, color: kpis.atrasoCritico > 0 ? RED : GREEN, fontWeight: 700 }}>
               {kpis.atrasoCritico > 0 ? "Atrasado" : "Em dia"}
             </div>
           </div>
-          <div style={{ background: T.superficie, borderRadius: 10, padding: "10px 12px", borderLeft: `4px solid #7c3aed` }}>
+          <div style={{ background: T.superficie, borderRadius: 10, padding: "10px 12px", borderLeft: `4px solid #555b61` }}>
             <div style={{ fontSize: 9, color: T.texto2, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>Custo Base</div>
-            <div style={{ fontSize: 16, fontWeight: 900, color: T.titulo, marginTop: 2 }}>
+            <div style={{ fontSize: 16, fontWeight: 800, color: T.titulo, marginTop: 2 }}>
               R$ {(kpis.custoTotal / 1000).toFixed(2)}k
             </div>
             <div style={{ fontSize: 10, color: T.texto2 }}>EV: R$ {(kpis.va / 1000).toFixed(2)}k</div>
@@ -489,9 +492,9 @@ export function TelaCronogramaPro({ obras, cronogramas, obraInicialId, onBack, o
           ].map(t => (
             <button key={t.id} onClick={() => setAba(t.id)} style={{
               flex: 1, padding: "8px 4px", borderRadius: 8,
-              background: aba === t.id ? NAVY : T.superficie,
-              color: aba === t.id ? "#fff" : T.titulo,
-              border: aba === t.id ? "none" : `1px solid ${T.borda}`,
+              background: aba === t.id ? T.acentoFundo : T.superficie,
+              color: aba === t.id ? T.acento : T.titulo,
+              border: `1px solid ${aba === t.id ? T.acentoBorda : T.borda}`,
               cursor: "pointer", fontSize: 11, fontWeight: 700,
             }}>{t.label}</button>
           ))}
@@ -547,7 +550,7 @@ export function TelaCronogramaPro({ obras, cronogramas, obraInicialId, onBack, o
             <CurvaSChart pontos={pontosCurvaS} />
             <div style={{ display: "flex", gap: 12, marginTop: 8, fontSize: 10, color: T.texto2 }}>
               <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <span style={{ width: 12, height: 2, background: "#94a3b8" }} /> Planejado
+                <span style={{ width: 12, height: 2, background: "#a8adb2" }} /> Planejado
               </span>
               <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <span style={{ width: 12, height: 2, background: GOLD }} /> Executado
@@ -590,15 +593,15 @@ export function TelaCronogramaPro({ obras, cronogramas, obraInicialId, onBack, o
               📅 {etapaSel.inicio || "—"} → {etapaSel.fim || "—"}<br/>
               📊 Previsto pra hoje: <b>{etapaSel.pctPrevisto || 0}%</b>
             </div>
-            <label style={labelS}>📈 Progresso Real (%)</label>
+            <label style={labelS}>Progresso Real (%)</label>
             <input type="number" min="0" max="100" value={progressoInput} onChange={e => setProgressoInput(e.target.value)} style={inputS} />
-            <label style={labelS}>💰 Custo Base (R$)</label>
+            <label style={labelS}>Custo Base (R$)</label>
             <input type="number" value={custoInput} onChange={e => setCustoInput(e.target.value)} placeholder="0" style={inputS} />
             <label style={{ display: "flex", alignItems: "center", gap: 8, padding: 10, background: criticaInput ? T.avisoFundo : T.superficie2, borderRadius: 8, cursor: "pointer", marginBottom: 10 }}>
               <input type="checkbox" checked={criticaInput} onChange={e => setCriticaInput(e.target.checked)} />
               <span style={{ fontSize: 12, fontWeight: 700, color: T.titulo }}>⚠️ Etapa do Caminho Crítico</span>
             </label>
-            <Btn label="💾 SALVAR" color={GREEN} onClick={salvarEtapa} />
+            <Btn label="SALVAR" color={GREEN} onClick={salvarEtapa} />
           </>
         )}
       </Modal>
@@ -624,7 +627,7 @@ const _dataHoraDoc = ts => { const d = new Date(ts); return isNaN(d) ? "" : d.to
 const _dataLocalDoc = s => { if (!s) return null; const d = new Date(String(s).slice(0, 10) + "T00:00:00"); return isNaN(d) ? null : d; };
 const _isoDeBR = br => { const [d, m, a] = String(br || "").split("/"); return d && m && a ? `${a}-${m.padStart(2, "0")}-${d.padStart(2, "0")}` : ""; };
 const _clsStatusPedido = st => st === "Aprovado" ? "txt-ok" : st === "Negado" ? "txt-erro" : "txt-alerta";
-const _clsSituacao = st => st === "Presente" ? "txt-ok" : st === "Falta" ? "txt-erro" : st === "Atestado" ? "txt-alerta" : "txt-cinza";
+const _clsSituacao = st => veioTrabalhar(st) ? "txt-ok" : st === "Falta" ? "txt-erro" : st === "Atestado" ? "txt-alerta" : "txt-cinza";
 /* Anotações do diário do MESMO dia do RDO. O diário grava só ts (Date.now()); se algum registro trouxer "data" DD/MM/AAAA, vale ela. */
 const _diarioDoDia = (diario, obraId, dataBR) => {
   const iso = _isoDeBR(dataBR);
@@ -717,30 +720,38 @@ const _isoValidoDeBR = br => {
 const _brDeIso = iso => { const [a, m, d] = String(iso || "").split("-"); return a && m && d ? `${d}/${m}/${a}` : ""; };
 const _nRDO = n => String(n ?? "").padStart(3, "0");
 
-export function gerarPDFRDORabnt({ numero, obra, data, clima, observacoes, presencas, trabalhadores, ativos, abastecimentos, pedidos, ocorrencias, encarregado, empresa, horasTrabalhadas, horimetros, fotos, alimentacao, totalAlimentacao, recebimentos, fotosObras }) {
+export function gerarPDFRDORabnt({ numero, obra, data, clima, observacoes, presencas, trabalhadores, ativos, abastecimentos, pedidos, ocorrencias, encarregado, empresa, horasTrabalhadas, horimetros, fotos, alimentacao, totalAlimentacao, recebimentos, fotosObras, presencasDoRdo = false }) {
   if ((fotosObras || []).some(f => f?.fotoPath && !f.foto && mesmoId(f.obraId, obra.id) && _isoFotoGaleria(f) === _isoDeBR(data))) {
     alert("As fotos deste relatório ainda não terminaram de carregar. Aguarde o carregamento com a internet conectada e tente gerar o PDF novamente.");
     return;
   }
   presencas = presencas || {};
   empresa = empresa || {};
-  const trabObra = (trabalhadores || []).filter(t => mesmoId(t.obraId, obra.id));
+  // RDO com presenças próprias: a equipe é quem está nele, mesmo que a pessoa já tenha mudado de obra ou saído do
+  // cadastro (antes o PDF de um dia antigo listava a equipe de HOJE da obra). Sem elas, a equipe atual da obra.
+  const idsRdo = presencasDoRdo ? Object.keys(presencas) : [];
+  const doCadastro = (trabalhadores || []).filter(t => idsRdo.length ? idsRdo.some(id => mesmoId(id, t.id)) : mesmoId(t.obraId, obra.id));
+  const trabObra = [...doCadastro, ...idsRdo.filter(id => !doCadastro.some(t => mesmoId(t.id, id))).map(id => ({ id, nome: "Sem cadastro", cargo: "—" }))];
   const ativosObra = (ativos || []).filter(a => mesmoId(a.obraId, obra.id));
   const abastDia = (abastecimentos || []).filter(a => mesmoId(a.obraId, obra.id) && a.data === data);
   const pedidosDia = (pedidos || []).filter(p => mesmoId(p.obraId, obra.id) && p.data === data);
 
-  const presentes = trabObra.filter(t => presencas[t.id] === "Presente").length;
+  const presentes = trabObra.filter(t => veioTrabalhar(presencas[t.id])).length;
+  const meias     = trabObra.filter(t => presencas[t.id] === "Meia").length;
   const faltas    = trabObra.filter(t => presencas[t.id] === "Falta").length;
   const atestados = trabObra.filter(t => presencas[t.id] === "Atestado").length;
-  // Total de horas com as horas trabalhadas reais (se passadas); padrão 9h por presente
+  // Horas do dia: as lançadas (padrão: a jornada) para quem esteve presente, metade da jornada na meia diária, zero para falta
+  // e atestado (o fechamento grava a jornada cheia para todos, e a linha de quem faltou mostrava 9 h).
+  // Hora extra pela mesma regra da tela e da folha (8h na sexta): o "acima de 9h" fixo contradizia a folha no papel assinado.
+  const jornada = jornadaDoDia(empresa, _isoDeBR(data));
+  const horasDe = t => presencas[t.id] === "Presente" ? (Number(horasTrabalhadas?.[t.id]) || jornada)
+    : presencas[t.id] === "Meia" ? jornada / 2 : 0;
+  const extraDe = t => presencas[t.id] === "Presente" ? horasExtrasDoDia(horasDe(t), empresa, _isoDeBR(data)) : 0;
   let totalHoras = 0;
   let totalHE = 0;
   trabObra.forEach(t => {
-    if (presencas[t.id] === "Presente") {
-      const h = Number(horasTrabalhadas?.[t.id]) || 9;
-      totalHoras += h;
-      if (h > 9) totalHE += (h - 9);
-    }
+    totalHoras += horasDe(t);
+    totalHE += extraDe(t);
   });
 
   const numeroTxt = String(numero ?? "").padStart(3, "0");
@@ -844,31 +855,31 @@ export function gerarPDFRDORabnt({ numero, obra, data, clima, observacoes, prese
     <style>
       ${KM_PDF_PAGE_CSS}
       ${KM_PDF_CSS}
-      .quadro tbody tr.total td { background: #fff7df; }
+      .quadro tbody tr.total td { background: #eaf7ef; }
       .fotos.linha { margin-bottom: 6px; }
       .fotos.linha.junto { margin-bottom: 8px; }
       .km-quadro-inteiro { display: block; break-inside: avoid; page-break-inside: avoid; }
-      .quadro tr.total .nota-total { font-weight: 400; font-size: 7pt; color: #5c6b73; margin-left: 2px; }
+      .quadro tr.total .nota-total { font-weight: 400; font-size: 7pt; color: #555b61; margin-left: 2px; }
     </style></head><body>
 
     ${gerarHeaderHTML({ tipo: "Relatório Diário de Obra", numero, periodo: data, info_extra: `${obra.nome}${obra.local ? " · " + obra.local : ""} · Clima: ${clima || "—"}${encarregado ? " · Encarregado: " + encarregado : ""}`, empresa })}
 
     <div class="kpis">
       <div class="kpi"><b>${trabObra.length}</b><span>Efetivo</span></div>
-      <div class="kpi ok"><b>${presentes}</b><span>Presentes</span></div>
+      <div class="kpi ok"><b>${presentes}</b><span>Presentes${meias ? " · " + meias + " meia" + (meias > 1 ? "s" : "") : ""}</span></div>
       <div class="kpi erro"><b>${faltas}</b><span>Faltas${atestados ? " · " + atestados + " atestado" + (atestados > 1 ? "s" : "") : ""}</span></div>
       <div class="kpi"><b>${_horasDoc(totalHoras)}</b><span>Total de horas</span></div>
     </div>
 
     <div class="sec">1. Mão de obra <small>apropriação de custo direto</small></div>
     <table class="quadro compacto">
-      <thead><tr><th style="width:5%" class="num">Nº</th><th style="width:27%">Nome</th><th style="width:20%">Cargo</th><th style="width:9%" class="centro">Entrada</th><th style="width:9%" class="centro">Saída</th><th style="width:8%" class="num">Horas</th><th style="width:10%" class="num">Extra 50%</th><th style="width:12%" class="centro">Situação</th></tr></thead>
+      <thead><tr><th style="width:5%" class="num">Nº</th><th style="width:27%">Nome</th><th style="width:20%">Cargo</th><th style="width:9%" class="centro">Entrada</th><th style="width:9%" class="centro">Saída</th><th style="width:8%" class="num">Horas</th><th style="width:10%" class="num">Extra ${adicionalHE(empresa)}%</th><th style="width:12%" class="centro">Situação</th></tr></thead>
       <tbody>
       ${trabObra.length === 0 ? '<tr><td colspan="8" class="vazio">Sem mão de obra registrada</td></tr>' : trabObra.map((t, i) => {
         const status = presencas[t.id] || "Sem registro";
         const presente = status === "Presente";
-        const horas = presente ? (Number(horasTrabalhadas?.[t.id]) || 9) : (Number(horasTrabalhadas?.[t.id]) || 0);
-        const he = horas > 9 ? (horas - 9) : 0;
+        const horas = horasDe(t);
+        const he = extraDe(t);
         // Entrada e saída a partir das horas trabalhadas (7h de início + horas + 1h de almoço)
         const entrada = presente ? "07:00" : "—";
         let saida = "—";
@@ -876,7 +887,7 @@ export function gerarPDFRDORabnt({ numero, obra, data, clima, observacoes, prese
           const saidaH = 7 + horas + 1;
           saida = String(Math.floor(saidaH)).padStart(2, "0") + ":" + String(Math.round((saidaH - Math.floor(saidaH)) * 60)).padStart(2, "0");
         }
-        return `<tr><td class="num">${i + 1}</td><td>${_escDoc(t.nome)}</td><td>${_escDoc(t.cargo)}</td><td class="centro">${entrada}</td><td class="centro">${saida}</td><td class="num"><b>${_horasDoc(horas)}</b></td><td class="num ${he > 0 ? "txt-erro" : "txt-cinza"}">${he > 0 ? "<b>+" + _horasDoc(he) + "</b>" : "—"}</td><td class="centro ${_clsSituacao(status)}"><b>${_escDoc(status)}</b></td></tr>`;
+        return `<tr><td class="num">${i + 1}</td><td>${_escDoc(t.nome)}</td><td>${_escDoc(t.cargo)}</td><td class="centro">${entrada}</td><td class="centro">${saida}</td><td class="num"><b>${_horasDoc(horas)}</b></td><td class="num ${he > 0 ? "txt-erro" : "txt-cinza"}">${he > 0 ? "<b>+" + _horasDoc(he) + "</b>" : "—"}</td><td class="centro ${_clsSituacao(status)}"><b>${status === "Meia" ? "Meia diária" : _escDoc(status)}</b></td></tr>`;
       }).join("") + `<tr class="total"><td colspan="5">Total do dia</td><td class="num">${_horasDoc(totalHoras)}</td><td class="num">${totalHE > 0 ? "+" + _horasDoc(totalHE) : "—"}</td><td class="centro">${presentes} de ${trabObra.length}</td></tr>`}
       </tbody>
     </table>
@@ -946,6 +957,17 @@ export function gerarPDFRDORabnt({ numero, obra, data, clima, observacoes, prese
 }
 
 
+/* O RDO editado: só o que a pessoa mudou, por cima do RDO de agora. Com a janela aberta o encarregado fechava o dia, e gravar a cópia
+   inteira de quando ela abriu apagava as presenças, as horas e o relato dele em todos os aparelhos. Observações mudadas dos dois
+   lados: vale a mesma regra do fechamento do dia, o texto da pessoa fica e o relato do encarregado entra no fim. */
+function rdoEditado(atual, aberto, form) {
+  const novo = { ...atual, obraId: normId(atual.obraId) };
+  ["clima", "observacoes", "encarregado"].forEach(k => { if (form[k] !== aberto[k]) novo[k] = form[k]; });
+  if (form.observacoes !== aberto.observacoes && atual.observacoes !== aberto.observacoes)
+    novo.observacoes = mesclarObservacoesRelato(form.observacoes, atual.observacoes, atual.relatoDia, aberto.relatoDia, aberto.observacoesGeradas);
+  return novo;
+}
+
 export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos, historico, diario, usuario, empresa, rdosEmitidos, recebimentos = [], fotosObras = [], despesasAvulsas = [], movimentacoes = [], movEquip = [], produtividade = [], cronogramas = [], onBack, onEmitirRDO, onUpdateRDO, onRemoveRDO, podeCriarRdoDia = false, obraInicialId, diaInicial = "" }) {
   // podeCriarRdoDia: só o ADMINISTRADOR (dono da empresa) cria o RDO de um dia que o encarregado não fechou.
   // O gestor de escritório edita RDOs e gera o consolidado semanal, mas não cria RDO diário.
@@ -956,6 +978,8 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
   const [clima, setClima] = useState("Bom");
   const [observacoes, setObservacoes] = useState("");
   const [editandoRdo, setEditandoRdo] = useState(null);
+  const [rdoAberto, setRdoAberto] = useState(null); // o RDO como estava quando a edição abriu
+  const editarRdo = r => { setRdoAberto(r); setEditandoRdo(r); };
   const [fotoVer, setFotoVer] = useState(null); // foto fullscreen
   const [buscaDia, setBuscaDia] = useState(diaValido); // busca na lista: dia "AAAA-MM-DD" ("" = os mais recentes)
   const [rdoPrevia, setRdoPrevia] = useState(null); // RDO aberto na prévia (só leitura)
@@ -1027,6 +1051,7 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
       clima: r.clima || "Bom",
       observacoes: r.observacoes || "",
       presencas: r.presencas || historico[isoDt] || {},
+      presencasDoRdo: Object.keys(r.presencas || {}).length > 0,
       trabalhadores, ativos, abastecimentos, pedidos,
       ocorrencias: _diarioDoDia(diario, r.obraId, r.data),
       encarregado: r.encarregado,
@@ -1081,14 +1106,16 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
     rdosSem.forEach(r => {
       const pres = r.presencas || {};
       Object.entries(pres).forEach(([tid, st]) => {
-        if (!trabPres[tid]) trabPres[tid] = { p: 0, f: 0, a: 0, horas: 0, alimentacao: 0, refeicoes: 0 };
-        if (st === "Presente") {
-          trabPres[tid].p++; totalPres++;
-          trabPres[tid].horas += (r.horasTrabalhadas?.[tid] || 9);
-          // Soma alimentação por trabalhador
-          const ali = (r.alimentacao || {})[tid] || {};
-          const valDia = somaAlim(empresa, ali); // só o que tem preço configurado (sem valor inventado)
-          trabPres[tid].alimentacao += valDia;
+        if (!trabPres[tid]) trabPres[tid] = { p: 0, meia: 0, f: 0, a: 0, horas: 0, alimentacao: 0, refeicoes: 0 };
+        // "Meia" ficava FORA deste if/else: meia diária não contava em nada — nem presença,
+        // nem horas, nem alimentação — e o custo da semana saía menor do que foi.
+        if (st === "Presente" || st === "Meia") {
+          const jornada = jornadaDoDia(empresa, isoDe(r));
+          if (st === "Meia") { trabPres[tid].meia++; totalPres += 0.5; } else { trabPres[tid].p++; totalPres++; }
+          trabPres[tid].horas += st === "Meia" ? jornada / 2 : (Number(r.horasTrabalhadas?.[tid]) || jornada);
+          // Alimentação só de quem ficou o dia inteiro, como no RDO do dia e em Custos: com a meia aqui, a semana dava mais que a soma dos dias
+          const ali = st === "Presente" ? (r.alimentacao || {})[tid] || {} : {};
+          trabPres[tid].alimentacao += somaAlim(empresa, ali); // só o que tem preço configurado (sem valor inventado)
           trabPres[tid].refeicoes += _qtdRefeicoes(ali); // quantidade marcada (vale mesmo sem preço configurado)
         }
         else if (st === "Falta") { trabPres[tid].f++; totalFalt++; }
@@ -1203,7 +1230,7 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
     const prodTotal = {};
     prodSem.forEach(p => {
       const k = `${p.tipo}|${p.unidade}`;
-      prodTotal[k] = (prodTotal[k] || 0) + (parseFloat(p.qtd) || 0);
+      prodTotal[k] = (prodTotal[k] || 0) + (numeroBR(p.qtd) || 0);
     });
 
     // TESTE 1: contadores acumulados simples
@@ -1220,16 +1247,22 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
     const linhasFreq = Object.entries(trabPres).map(([tid, st]) => {
       const t = trabalhadores.find(x => mesmoId(x.id, tid));
       if (!t) return null;
-      const diaria = parseFloat(t.diaria) || 0;
-      return { t, st, aPagar: (st.p + st.a) * diaria };
+      // Pelas mesmas regras da folha (lib/folha.js, com teste). A conta antiga era
+      // (presentes + atestados) × t.diaria: pagava atestado a quem a ficha NÃO paga
+      // (diarista, por padrão), dava R$ 0,00 para quem tem salário mensal (sem t.diaria)
+      // e ignorava a meia diária.
+      const custo = custoMaoDeObra({ presentes: st.p, meias: st.meia, atestados: st.a }, t);
+      return { t, st, aPagar: custo.total, semValor: custo.semValor, diasPagos: custo.dias };
     }).filter(Boolean);
-    const somaFreq = linhasFreq.reduce((s, l) => ({ p: s.p + l.st.p, f: s.f + l.st.f, a: s.a + l.st.a, horas: s.horas + l.st.horas, alimentacao: s.alimentacao + l.st.alimentacao, refeicoes: s.refeicoes + (l.st.refeicoes || 0), aPagar: s.aPagar + l.aPagar }), { p: 0, f: 0, a: 0, horas: 0, alimentacao: 0, refeicoes: 0, aPagar: 0 });
+    const somaFreq = linhasFreq.reduce((s, l) => ({ p: s.p + l.st.p, meia: s.meia + (l.st.meia || 0), f: s.f + l.st.f, a: s.a + l.st.a, horas: s.horas + l.st.horas, alimentacao: s.alimentacao + l.st.alimentacao, refeicoes: s.refeicoes + (l.st.refeicoes || 0), aPagar: s.aPagar + l.aPagar, semValor: s.semValor + (l.semValor ? 1 : 0) }), { p: 0, meia: 0, f: 0, a: 0, horas: 0, alimentacao: 0, refeicoes: 0, aPagar: 0, semValor: 0 });
     // Sem nenhum preço de refeição configurado: a coluna mostra a QUANTIDADE de refeições (nunca "R$ 0,00")
     const comPrecoAlim = _algumPrecoRefeicao(empresa);
 
     // 💰 CUSTO consolidado da semana — mesma fonte da tabela de frequência, para o "Resumo financeiro" bater com o quadro:
     // mão de obra = (presenças + atestados) × diária; alimentação = refeições marcadas nos RDOs × preço configurado
     // (não o campo gravado r.totalAlimentacao, que na demonstração era um valor fixo por presente e divergia da tabela).
+    // Meia diária aparece como 0,5 dia, do mesmo jeito que na folha
+    const _dias = n => (n % 1 ? n.toFixed(1).replace(".", ",") : String(n));
     const custoMaoObra = somaFreq.aPagar;
     const totalAlimentacao = somaFreq.alimentacao;
     const custoTotalSem = custoMaoObra + totalAlimentacao + totalCombustivel + totalDespesas;
@@ -1238,7 +1271,7 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
       <style>
         ${KM_PDF_PAGE_CSS}
         ${KM_PDF_CSS}
-        .quadro tbody tr.total td { background: #fff7df; }
+        .quadro tbody tr.total td { background: #eaf7ef; }
         .selos { margin: 0 0 6px; }
         .selos .selo { margin-right: 6px; }
         .sec + .nota.junto { margin: 0 0 4px; }
@@ -1249,18 +1282,18 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
 
       <div class="sec">Indicadores da semana</div>
       <div class="kpis">
-        <div class="kpi ok"><b>${totalPres}</b><span>Presenças (homens-dia)</span></div>
+        <div class="kpi ok"><b>${String(totalPres).replace(".", ",")}</b><span>Presenças (homens-dia)</span></div>
         <div class="kpi erro"><b>${totalFalt}</b><span>Faltas · ${totalAtest} atestado${totalAtest === 1 ? "" : "s"}</span></div>
-        <div class="kpi alerta"><b>${_horasDoc(totalHE)}</b><span>Horas extras (50%)</span></div>
+        <div class="kpi alerta"><b>${_horasDoc(totalHE)}</b><span>Horas extras (${adicionalHE(empresa)}%)</span></div>
         <div class="kpi"><b>${fotosSem.length}</b><span>Fotos registradas</span></div>
       </div>
 
       <div class="sec">Frequência e custos por trabalhador</div>
-      <div class="nota junto">Presente, Falta e Atestado = dias no período. A pagar = (presenças + atestados) × diária do trabalhador. ${comPrecoAlim ? "Alimentação = refeições marcadas nos RDOs com valor unitário cadastrado." : "Refeições = quantidade marcada nos RDOs do período."}</div>
+      <div class="nota junto">Presente, Falta e Atestado = dias no período. A pagar = dias pagos (presença 1, meia 0,5, atestado se a ficha paga) × diária; salário fixo = salário ÷ 30 por dia. É o custo da semana na obra; o valor do pagamento é o da Folha de Pagamento. ${comPrecoAlim ? "Alimentação = refeições marcadas nos RDOs com valor unitário cadastrado." : "Refeições = quantidade marcada nos RDOs do período."}</div>
       <table class="quadro compacto">
         <thead><tr><th style="width:25%">Nome</th><th style="width:18%">Cargo</th><th style="width:9%" class="num">Presente</th><th style="width:7%" class="num">Falta</th><th style="width:9%" class="num">Atestado</th><th style="width:7%" class="num">Horas</th><th style="width:12%" class="num">${comPrecoAlim ? "Alimentação" : "Refeições"}</th><th style="width:13%" class="num">A pagar</th></tr></thead>
         <tbody>
-        ${linhasFreq.length === 0 ? '<tr><td colspan="8" class="vazio">Sem presenças registradas nos RDOs do período</td></tr>' : linhasFreq.map(({ t, st, aPagar }) => `<tr><td><b>${_escDoc(t.nome)}</b></td><td>${_escDoc(t.cargo)}</td><td class="num txt-ok"><b>${st.p}</b></td><td class="num ${st.f ? "txt-erro" : "txt-cinza"}">${st.f}</td><td class="num ${st.a ? "txt-alerta" : "txt-cinza"}">${st.a}</td><td class="num">${_horasDoc(st.horas)}</td><td class="num">${comPrecoAlim ? _brl(st.alimentacao) : (st.refeicoes || 0)}</td><td class="num"><b>${_brl(aPagar)}</b></td></tr>`).join("") + `<tr class="total"><td colspan="2">Total da semana</td><td class="num">${somaFreq.p}</td><td class="num">${somaFreq.f}</td><td class="num">${somaFreq.a}</td><td class="num">${_horasDoc(somaFreq.horas)}</td><td class="num">${comPrecoAlim ? _brl(somaFreq.alimentacao) : somaFreq.refeicoes}</td><td class="num">${_brl(somaFreq.aPagar)}</td></tr>`}
+        ${linhasFreq.length === 0 ? '<tr><td colspan="8" class="vazio">Sem presenças registradas nos RDOs do período</td></tr>' : linhasFreq.map(({ t, st, aPagar }) => `<tr><td><b>${_escDoc(t.nome)}</b></td><td>${_escDoc(t.cargo)}</td><td class="num txt-ok"><b>${_dias(st.p + (st.meia || 0) * 0.5)}</b></td><td class="num ${st.f ? "txt-erro" : "txt-cinza"}">${st.f}</td><td class="num ${st.a ? "txt-alerta" : "txt-cinza"}">${st.a}</td><td class="num">${_horasDoc(st.horas)}</td><td class="num">${comPrecoAlim ? _brl(st.alimentacao) : (st.refeicoes || 0)}</td><td class="num"><b>${_brl(aPagar)}</b></td></tr>`).join("") + `<tr class="total"><td colspan="2">Total da semana</td><td class="num">${_dias(somaFreq.p + somaFreq.meia * 0.5)}</td><td class="num">${somaFreq.f}</td><td class="num">${somaFreq.a}</td><td class="num">${_horasDoc(somaFreq.horas)}</td><td class="num">${comPrecoAlim ? _brl(somaFreq.alimentacao) : somaFreq.refeicoes}</td><td class="num">${_brl(somaFreq.aPagar)}</td></tr>`}
         </tbody>
       </table>
 
@@ -1306,7 +1339,7 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
       <div class="sec">Movimentações de equipamentos <small>${movEquipSem.length} no período</small></div>
       <table class="quadro">
         <thead><tr><th style="width:12%">Data</th><th style="width:22%">Item</th><th style="width:28%">Origem → Destino</th><th style="width:24%">Motivo</th><th style="width:14%" class="centro">Situação</th></tr></thead>
-        <tbody>${movEquipSem.map(m => `<tr><td>${_escDoc(m.dataSolicitacao) || "—"}</td><td><b>${_escDoc(m.itemNome) || "—"}</b></td><td>${_escDoc(m.obraOrigemNome) || "—"} → ${_escDoc(m.obraDestinoNome) || "—"}</td><td>${_escDoc(m.motivo) || "—"}</td><td class="centro">${_escDoc(m.status) || "—"}</td></tr>`).join("")}</tbody>
+        <tbody>${movEquipSem.map(m => `<tr><td>${_escDoc(m.dataSolicitacao || m.data) || "—"}</td><td><b>${_escDoc(m.itemNome) || "—"}</b></td><td>${_escDoc(m.obraOrigemNome) || "—"} → ${_escDoc(m.obraDestinoNome) || "—"}</td><td>${_escDoc(m.motivo) || "—"}</td><td class="centro">${_escDoc(m.status) || "—"}</td></tr>`).join("")}</tbody>
       </table>
       `) : ""}
 
@@ -1346,7 +1379,7 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
       <table class="quadro">
         <thead><tr><th style="width:70%">Item</th><th style="width:30%" class="num">Valor</th></tr></thead>
         <tbody>
-          <tr><td><b>Mão de obra (diárias)</b></td><td class="num">${_brl(custoMaoObra)}</td></tr>
+          <tr><td><b>Mão de obra</b>${somaFreq.semValor ? ` <span class="txt-alerta">(${somaFreq.semValor} sem diária/salário na ficha)</span>` : ""}</td><td class="num">${_brl(custoMaoObra)}</td></tr>
           <tr><td><b>Alimentação</b>${comPrecoAlim ? "" : ` <span class="txt-cinza">· ${somaFreq.refeicoes} refeiç${somaFreq.refeicoes === 1 ? "ão" : "ões"}, sem valor unitário</span>`}</td><td class="num">${comPrecoAlim ? _brl(totalAlimentacao) : "—"}</td></tr>
           <tr><td><b>Combustível</b></td><td class="num">${_brl(totalCombustivel)}</td></tr>
           <tr><td><b>Despesas avulsas</b></td><td class="num">${_brl(totalDespesas)}</td></tr>
@@ -1367,7 +1400,7 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
   };
 
   const trabObra = trabalhadores.filter(t => mesmoId(t.obraId, obraId));
-  const presentes = trabObra.filter(t => presencasDia[t.id] === "Presente").length;
+  const presentes = trabObra.filter(t => veioTrabalhar(presencasDia[t.id])).length;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
@@ -1399,7 +1432,7 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
               )}
               <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                 <button type="button" onClick={() => baixarRDO(rdoDoDia)} style={{ flex: 1, background: GOLD, color: "#fff", border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>📄 Baixar PDF</button>
-                <button type="button" onClick={() => setEditandoRdo(rdoDoDia)} style={{ flex: 1, background: BLUE, color: "#fff", border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}>✏️ Editar</button>
+                <button type="button" onClick={() => editarRdo(rdoDoDia)} style={{ flex: 1, background: BLUE, color: "#fff", border: "none", borderRadius: 10, padding: "10px 12px", fontWeight: 800, fontSize: 12, cursor: "pointer" }}><IconeLapis tam={14} /> Editar</button>
               </div>
             </>
           ) : (
@@ -1454,7 +1487,7 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
 
         {rdosObra.length > 0 && (
           <div style={{ marginTop: 16 }}>
-            <div style={{ fontWeight: 700, color: T.titulo, marginBottom: 8, fontSize: 13 }}>📜 RDOs Recentes ({rdosObra.length})</div>
+            <div style={{ fontFamily: DISPLAY_FONT, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, marginBottom: 12, fontSize: 16 }}>RDOs recentes <span style={{ color: T.texto3, fontWeight: 600, fontSize: 13 }}>{rdosObra.length}</span></div>
             {/* Busca por dia, somada ao filtro de obra lá de cima */}
             <div data-busca-rdo-dia="1" style={{ display: "flex", gap: 8, alignItems: "flex-end", marginBottom: 8, flexWrap: "wrap" }}>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: T.texto2, fontWeight: 700, flex: "1 1 180px", minWidth: 0 }}>
@@ -1474,15 +1507,17 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
               const baixar = () => baixarRDO(r);
               const diaDuplicado = (qtdRdosNoDia[_isoRDO(r)] || 0) > 1;
               return (
-                <div key={r.id} style={{ background: T.superficie, borderRadius: 10, padding: "10px 14px", boxShadow: T.sombra, borderLeft: r.autoGerado ? `4px solid ${GREEN}` : `4px solid ${BLUE}` }}>
-                  <div style={{ display: "flex", alignItems: "center", marginBottom: 6 }}>
-                    <div style={{ fontSize: 22, marginRight: 10 }}>📄</div>
+                <div key={r.id} style={{ background: T.superficie, borderRadius: 12, padding: "12px 16px", border: `1px solid ${T.borda}`, boxShadow: T.sombra }}>
+                  <div style={{ display: "flex", alignItems: "center", marginBottom: 8 }}>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, color: T.titulo, fontSize: 13 }}>RDO Nº {String(r.numero).padStart(3, "0")}{r.autoGerado && <span style={{ fontSize: 9, color: GREEN, fontWeight: 700, marginLeft: 6 }}>⚡ AUTO</span>}</div>
-                      <div style={{ fontSize: 10, color: T.texto2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o?.nome} • {r.data} • {r.encarregado}</div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{ fontFamily: DISPLAY_FONT, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, fontSize: 14.5 }}>RDO nº {String(r.numero).padStart(3, "0")}</span>
+                        {r.autoGerado && <span style={{ fontSize: 9.5, letterSpacing: "0.08em", textTransform: "uppercase", color: T.texto3, fontWeight: 700, border: `1px solid ${T.borda}`, borderRadius: 999, padding: "1px 7px" }}>auto</span>}
+                      </div>
+                      <div style={{ fontSize: 11, color: T.texto3, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{o?.nome} · {r.data} · {r.encarregado}</div>
                     </div>
                   </div>
-                  {diaDuplicado && <div data-rdo-duplicado="1" style={{ fontSize: 10, fontWeight: 700, color: T.avisoTexto, background: T.avisoFundo, borderRadius: 6, padding: "3px 8px", marginBottom: 6 }}>⚠️ dia com mais de um RDO</div>}
+                  {diaDuplicado && <div data-rdo-duplicado="1" style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 11, fontWeight: 600, color: T.avisoTexto, marginBottom: 8 }}><span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: T.avisoTexto, flexShrink: 0 }} />dia com mais de um RDO</div>}
 
                   {/* Mini-galeria de fotos do RDO — clicáveis */}
                   {r.fotos && r.fotos.length > 0 && (
@@ -1502,11 +1537,11 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
                     </div>
                   )}
 
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button type="button" data-rdo-previa="1" onClick={() => setRdoPrevia(r)} style={{ flex: 1, background: T.superficie2, color: T.titulo, border: `1px solid ${T.borda}`, borderRadius: 6, padding: "6px 10px", fontWeight: 700, fontSize: 10, cursor: "pointer" }}>👁️ Prévia</button>
-                    <button onClick={baixar} style={{ flex: 1, background: GOLD, color: "#fff", border: "none", borderRadius: 6, padding: "6px 10px", fontWeight: 700, fontSize: 10, cursor: "pointer" }}>📄 PDF</button>
-                    <button onClick={() => setEditandoRdo(r)} style={{ flex: 1, background: BLUE, color: "#fff", border: "none", borderRadius: 6, padding: "6px 10px", fontWeight: 700, fontSize: 10, cursor: "pointer" }}>✏️ Editar</button>
-                    {(podeCriarRdoDia || diaDuplicado) && <button data-rdo-excluir="1" title="Excluir este RDO" onClick={() => excluirRDO(r)} style={{ background: T.erroFundo, color: RED, border: `1px solid ${RED}33`, borderRadius: 6, padding: "6px 10px", fontWeight: 700, fontSize: 10, cursor: "pointer" }}>🗑️</button>}
+                  <div style={{ display: "flex", gap: 7, marginTop: 2 }}>
+                    <button type="button" data-rdo-previa="1" onClick={() => setRdoPrevia(r)} style={{ flex: 1, background: "transparent", color: T.texto2, border: `1px solid ${T.borda2}`, borderRadius: 8, padding: "7px 10px", fontWeight: 600, fontSize: 11.5, cursor: "pointer" }}>Prévia</button>
+                    <button onClick={baixar} style={{ flex: 1, background: "transparent", color: T.acento, border: `1px solid ${T.acentoBorda}`, borderRadius: 8, padding: "7px 10px", fontWeight: 700, fontSize: 11.5, cursor: "pointer" }}>Baixar PDF</button>
+                    <button onClick={() => editarRdo(r)} className="km-botao-icone" title="Editar" style={{ background: "transparent", color: T.texto3, border: `1px solid ${T.borda2}`, borderRadius: 8, padding: "7px 9px", cursor: "pointer", lineHeight: 0 }}><IconeLapis /></button>
+                    {(podeCriarRdoDia || diaDuplicado) && <button className="km-botao-remover" data-rdo-excluir="1" title="Excluir este RDO" onClick={() => excluirRDO(r)} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>}
                   </div>
                 </div>
               );
@@ -1518,9 +1553,10 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
         {/* MODAL EDITAR RDO */}
         {editandoRdo && (() => {
           // A obra do RDO não muda aqui; a data só muda para um dia válido, não futuro e SEM outro RDO desta obra
-          const original = rdosEmitidos.find(x => mesmoId(x.id, editandoRdo.id)) || editandoRdo;
+          const atual = rdosEmitidos.find(x => mesmoId(x.id, editandoRdo.id));
+          const original = atual || rdoAberto;
           const isoOrig = _isoRDO(original);
-          const mudouTexto = String(editandoRdo.data ?? "") !== String(original.data ?? "");
+          const mudouTexto = String(editandoRdo.data ?? "") !== String(rdoAberto.data ?? "");
           const isoNovo = mudouTexto ? _isoValidoDeBR(editandoRdo.data) : isoOrig;
           const mudouDia = mudouTexto && !!isoNovo && isoNovo !== isoOrig;
           const outroNoDia = mudouDia ? rdosDoDiaObra(rdosEmitidos, original.obraId, isoNovo).find(x => !mesmoId(x.id, original.id)) : null;
@@ -1545,11 +1581,12 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
             <textarea value={editandoRdo.observacoes || ""} onChange={e => setEditandoRdo(r => ({ ...r, observacoes: e.target.value }))} rows={5} placeholder="Atividades realizadas, ocorrências, etc." style={{ ...inputS, fontFamily: "inherit" }} />
             <label style={labelS}>Encarregado</label>
             <input value={editandoRdo.encarregado || ""} onChange={e => setEditandoRdo(r => ({ ...r, encarregado: e.target.value }))} style={inputS} />
-            <Btn label="💾 SALVAR ALTERAÇÕES" color={GREEN} onClick={() => {
+            <Btn label="SALVAR ALTERAÇÕES" color={GREEN} onClick={() => {
+              // Excluído por outra pessoa com a janela aberta: salvar aqui trazia o RDO de volta para todo mundo
+              if (!atual) { alert("⚠️ Este RDO foi excluído em outro aparelho ou em outra janela.\n\nNada foi salvo. Se precisar do texto, copie antes de fechar."); return; }
               if (erroData) { alert("⚠️ " + erroData + "\n\nNada foi salvo."); return; }
               onUpdateRDO({
-                ...editandoRdo,
-                obraId: normId(original.obraId),
+                ...rdoEditado(atual, rdoAberto, editandoRdo),
                 ...(mudouTexto ? { data: _brDeIso(isoNovo), dataIso: isoNovo } : {}),
               });
               setEditandoRdo(null);
@@ -1589,7 +1626,10 @@ export function TelaRDO({ obras, trabalhadores, ativos, abastecimentos, pedidos,
    ESCRITÓRIO — Funcionários indiretos (rateio entre obras)
 ════════════════════════════════════ */
 
-export function TelaProdutividade({ obras, usuario, produtividade, onBack, onAdd, onRemove }) {
+export function TelaProdutividade({ obras: todasObras, usuario, produtividade, onBack, onAdd, onRemove }) {
+  // A nuvem só aceita do encarregado lançamento da obra dele, e só o escritório apaga: aqui o que ela recusaria nem aparece
+  const doCampo = usuario?.perfil === "encarregado";
+  const obras = doCampo ? todasObras.filter(o => mesmoId(o.id, usuario.obraId)) : todasObras;
   const [obraId, setObraId] = useState(usuario?.obraId || obras[0]?.id || 1);
   const [tipo, setTipo] = useState("Alvenaria");
   const [qtd, setQtd] = useState("");
@@ -1622,7 +1662,7 @@ export function TelaProdutividade({ obras, usuario, produtividade, onBack, onAdd
   const totais = {};
   minhasObra.forEach(p => {
     const k = `${p.tipo}|${p.unidade}`;
-    totais[k] = (totais[k] || 0) + p.qtd;
+    totais[k] = (totais[k] || 0) + (numeroBR(p.qtd) || 0); // quantidade antiga gravada como texto derrubava a tela
   });
 
   return (
@@ -1633,8 +1673,8 @@ export function TelaProdutividade({ obras, usuario, produtividade, onBack, onAdd
           {obras.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
         </select>
 
-        <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-          <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 10, fontSize: 14 }}>📝 Registrar Produção</div>
+        <div style={{ background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 14, padding: 16, marginBottom: 12, boxShadow: T.sombra }}>
+          <div style={{ fontFamily: DISPLAY_FONT, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, marginBottom: 12, fontSize: 16 }}>Registrar produção</div>
           <label style={labelS}>Tipo de serviço</label>
           <select value={tipo} onChange={e => { const t = TIPOS.find(x => x.nome === e.target.value); setTipo(e.target.value); if (t) setUnidade(t.unidade); }} style={selS}>
             {TIPOS.map(t => <option key={t.nome}>{t.nome}</option>)}
@@ -1648,12 +1688,12 @@ export function TelaProdutividade({ obras, usuario, produtividade, onBack, onAdd
           </div>
           <label style={{ ...labelS, marginTop: 10 }}>Observação (opcional)</label>
           <input value={obs} onChange={e => setObs(e.target.value)} placeholder="Ex: parede sul do bloco A" style={inputS} />
-          <Btn label="✓ REGISTRAR" color={GREEN} onClick={adicionar} />
+          <Btn label="Registrar" color={ACAO} onClick={adicionar} />
         </div>
 
         {Object.keys(totais).length > 0 && (
-          <div style={{ background: T.superficie, borderRadius: 14, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-            <div style={{ fontWeight: 800, color: T.titulo, marginBottom: 10, fontSize: 14 }}>📊 Totais Acumulados</div>
+          <div style={{ background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 14, padding: 16, marginBottom: 12, boxShadow: T.sombra }}>
+            <div style={{ fontFamily: DISPLAY_FONT, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, marginBottom: 12, fontSize: 16 }}>Totais acumulados</div>
             {Object.entries(totais).map(([k, v]) => {
               const [t, u] = k.split("|");
               const cfg = TIPOS.find(x => x.nome === t);
@@ -1661,26 +1701,26 @@ export function TelaProdutividade({ obras, usuario, produtividade, onBack, onAdd
                 <div key={k} style={{ display: "flex", alignItems: "center", padding: "6px 0", borderBottom: `1px solid ${T.borda}` }}>
                   <span style={{ fontSize: 22, marginRight: 10 }}>{cfg?.icon || "📦"}</span>
                   <span style={{ flex: 1, fontSize: 13, color: T.titulo }}>{t}</span>
-                  <span style={{ fontSize: 16, fontWeight: 900, color: GREEN }}>{v.toFixed(2)} {u}</span>
+                  <span style={{ fontSize: 16, fontWeight: 700, color: T.titulo, fontVariantNumeric: "tabular-nums" }}>{v.toFixed(2)}<span style={{ fontSize: 11.5, fontWeight: 600, color: T.texto2 }}> {u}</span></span>
                 </div>
               );
             })}
           </div>
         )}
 
-        <div style={{ fontWeight: 700, color: T.titulo, marginBottom: 8, fontSize: 13 }}>📜 Histórico</div>
+        <div style={{ fontFamily: DISPLAY_FONT, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, marginBottom: 12, fontSize: 16 }}>Histórico</div>
         {minhasObra.length === 0 && <div style={{ color: T.texto3, fontSize: 13, textAlign: "center", padding: 16 }}>Nenhum registro.</div>}
         {minhasObra.map(p => {
           const cfg = TIPOS.find(x => x.nome === p.tipo);
           return (
-            <div key={p.id} style={{ background: T.superficie, borderRadius: 12, padding: "10px 14px", marginBottom: 8, display: "flex", alignItems: "center", boxShadow: T.sombra }}>
+            <div key={p.id} style={{ background: T.superficie, borderRadius: 12, padding: "11px 16px", marginBottom: 8, display: "flex", alignItems: "center", border: `1px solid ${T.borda}`, boxShadow: T.sombra }}>
               <span style={{ fontSize: 24, marginRight: 10 }}>{cfg?.icon || "📦"}</span>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 700, color: T.titulo, fontSize: 13 }}>{p.tipo} — {fmtQtd(p.qtd)} {p.unidade}</div>
                 <div style={{ fontSize: 11, color: T.texto2 }}>{p.autor} • {p.data}</div>
                 {p.obs && <div style={{ fontSize: 10, color: T.texto2, fontStyle: "italic" }}>{p.obs}</div>}
               </div>
-              <button onClick={() => onRemove(p.id)} style={{ background: T.erroFundo, border: `2px solid ${RED}`, color: RED, cursor: "pointer", padding: "6px 10px", borderRadius: 8, fontSize: 16, fontWeight: 800, touchAction: "manipulation", WebkitTapHighlightColor: "rgba(214,59,59,0.3)" }}>🗑️</button>
+              {!doCampo && <button title="Remover" className="km-botao-remover" onClick={() => { confirmar("Remover este registro de produtividade?", () => { onRemove(p.id); }); }} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>}
             </div>
           );
         })}

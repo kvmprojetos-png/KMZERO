@@ -11,7 +11,7 @@ import { NAVY, GOLD, RED } from "../theme.js";
    badge = { chave (em badgesMenu de KMZeroApp.jsx), tipo: 'pendencia' | 'alerta' | 'info' }.
    busca = termos extras para o "Ir para…" (sinônimos, nomes antigos).
    livre = true: item aberto a qualquer pessoa do escritório, mesmo sem a área do grupo
-   (Ajuda e Links úteis; ver ÁREAS DE ACESSO no fim do arquivo). */
+   (Ajuda, Tutoriais e Links úteis; ver ÁREAS DE ACESSO no fim do arquivo). */
 
 // E-mail do desenvolvedor: só ele vê o grupo "Desenvolvedor" (e os tiles equivalentes no Painel)
 export const EMAIL_DEV = "kvmprojetos@gmail.com";
@@ -23,7 +23,7 @@ export const EMAIL_DEV = "kvmprojetos@gmail.com";
 export const CORES_BADGE = {
   pendencia: { fundo: GOLD, texto: NAVY },
   alerta:    { fundo: RED,  texto: "#fff" },
-  info:      { fundo: "rgba(32,148,255,0.25)", texto: "#9fd0ff" },
+  info:      { fundo: "rgba(85,91,97,0.25)", texto: "#c6cbd0" },
 };
 
 // Sufixo do texto acessível da pílula ("<span class=km-sr-only>, 3 pendências</span>")
@@ -89,6 +89,7 @@ export const GRUPOS_MENU = [
     { nav: "empresa", label: "Empresa",            icone: "building-2", busca: "cadastro cnpj logo" },
     { nav: "links",   label: "Links úteis",        icone: "link",       livre: true, busca: "sites sinapi preços referência" },
     { nav: "backup",  label: "Exportar dados",     icone: "database",   busca: "backup restaurar" },
+    { nav: "tutoriais", label: "Tutoriais em vídeo", icone: "circle-play", livre: true, busca: "tour apresentação aula aprender treinamento como usar" },
     { nav: "ajuda",   label: "Ajuda",              icone: "life-buoy",  livre: true, busca: "suporte termos privacidade" },
   ] },
   { id: "dev", titulo: "Desenvolvedor", somenteEmail: EMAIL_DEV, itens: [
@@ -143,7 +144,7 @@ export function gruposVisiveis(email) {
    ausente ou null = acesso total (todos os gestores de antes). O grupo do desenvolvedor nunca
    entra na lista: continua decidido só pelo e-mail. Encarregado ignora acessos (app de campo,
    guarda TELAS_GESTOR em KMZeroApp.jsx).
-   Itens com livre: true (Ajuda, Links úteis) abrem para todo gestor: suporte, termos e a consulta
+   Itens com livre: true (Ajuda, Tutoriais, Links úteis) abrem para todo gestor: suporte, termos e a consulta
    SINAPI não são área restrita. Na área "Sistema" o que conta é Empresa, Usuários e acessos e
    Exportar dados.
    "Visão geral" (AREA_FIXA) entra SEMPRE que houver lista: o Painel é a porta de entrada do

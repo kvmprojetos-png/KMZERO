@@ -33,37 +33,37 @@ export const carregarPDFLibs = async () => {
 
 /* ── Paleta FIXA dos documentos (papel branco). Nunca var(--km-*) nem constantes de tema. ── */
 export const KM_DOC_CORES = Object.freeze({
-  navy: "#052f3d", ouro: "#ffb830", teal: "#0b7285", cinza: "#5c6b73",
-  borda: "#d5dce6", fundo: "#f7fbfc", texto: "#1c2a30",
-  cabecalho: "#eef4f6", total: "#fff7df",
-  ok: "#1e7f4f", alerta: "#b7791f", erro: "#b42318",
+  navy: "#1b1b1b", ouro: "#009246", teal: "#007a3a", cinza: "#555b61",
+  borda: "#e2e2de", fundo: "#f5f5f2", texto: "#2a2f33",
+  cabecalho: "#eeeeea", total: "#eaf7ef",
+  ok: "#007a3a", alerta: "#9a5b00", erro: "#b3202c",
 });
 
-export const KM_DOC_FONTES_URL = "https://fonts.googleapis.com/css2?family=Barlow:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap";
+export const KM_DOC_FONTES_URL = "https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap";
 
 /* ═══ CSS ÚNICO DOS DOCUMENTOS ═══
    Vale para o HTML bruto (impressão/arquivo) e para o visualizador (que o escopa em #km-doc-page). */
 export const KM_DOC_CSS = `
-  /* KMZERO — padrão dos documentos de saída. navy #052f3d · ouro #ffb830 · teal #0b7285 · cinza #5c6b73 · bordas #d5dce6 · fundo #f7fbfc · texto #1c2a30 */
+  /* KMZERO — padrão dos documentos de saída. navy #1b1b1b · ouro #009246 · teal #007a3a · cinza #555b61 · bordas #e2e2de · fundo #f5f5f2 · texto #2a2f33 */
   /* Base de elementos com :where() (especificidade zero): qualquer regra do template vence, em qualquer ordem */
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Inter", Arial, Helvetica, sans-serif; font-size: 9pt; line-height: 1.35; color: #1c2a30; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: "Inter", Arial, Helvetica, sans-serif; font-size: 9pt; line-height: 1.35; color: #2a2f33; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   :where(h1, h2, h3, h4) { line-height: 1.2; margin: 0 0 6px; } /* sem cor: herda do bloco (títulos de seção usam .sec) */
   :where(h1) { font-size: 13pt; font-weight: 800; }
   :where(h2) { font-size: 10.5pt; font-weight: 800; }
   :where(h3) { font-size: 9.5pt; font-weight: 700; }
   :where(p) { margin: 0 0 6px; }
   :where(img) { max-width: 100%; }
-  :where(a) { color: #0b7285; text-decoration: none; }
+  :where(a) { color: #007a3a; text-decoration: none; }
   :where(b, strong) { font-weight: 700; }
 
   /* Lockup do produto (único lugar em que a marca KMZERO aparece) */
-  .km-lockup { font-family: "Barlow", "Inter", Arial, sans-serif; font-weight: 800; letter-spacing: -0.02em; color: #052f3d; white-space: nowrap; line-height: 1; }
-  .km-lockup span { color: #ffb830; }
-  .km-lockup small { display: block; font-family: "Inter", Arial, sans-serif; font-size: 5.5pt; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #5c6b73; margin-top: 3px; }
+  .km-lockup { font-family: "Montserrat", "Inter", Arial, sans-serif; font-weight: 800; letter-spacing: -0.02em; color: #1b1b1b; white-space: nowrap; line-height: 1; }
+  .km-lockup span { color: #009246; }
+  .km-lockup small { display: block; font-family: "Inter", Arial, sans-serif; font-size: 5.5pt; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #555b61; margin-top: 3px; }
 
   /* Rótulo pequeno em caixa alta */
-  .rotulo { font-size: 6.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #5c6b73; }
+  .rotulo { font-size: 6.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #555b61; }
 
   /* ── Cabeçalho (1ª página) ──
      Grade de três colunas (empresa | documento | emitido). A coluna do documento ocupa o que precisa, até 38% da
@@ -72,27 +72,27 @@ export const KM_DOC_CSS = `
      empurra a coluna vizinha: ele quebra dentro da própria coluna (mínimo 0 em toda coluna e todo filho flex).
      Logo e texto da empresa lado a lado quando cabem (logo quadrado ou pouco largo; papel paisagem); logo largo
      no A4 retrato fica em cima e o texto desce para baixo dele (flex-wrap: o texto pede no mínimo 58 mm). */
-  .km-header { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(38%) auto; column-gap: 12px; align-items: start; margin: 0 0 10px; padding: 0 0 8px; border-bottom: 2px solid #052f3d; break-inside: avoid; page-break-inside: avoid; }
+  .km-header { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(38%) auto; column-gap: 12px; align-items: start; margin: 0 0 10px; padding: 0 0 8px; border-bottom: 2px solid #1b1b1b; break-inside: avoid; page-break-inside: avoid; }
   .km-header > * { min-width: 0; }
   .km-header-empresa { min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 10px; }
   .km-header-empresa img, .km-header-empresa .km-logo { display: block; flex: 0 0 auto; align-self: flex-start; width: auto; height: auto; max-height: 15mm; max-width: min(46mm, 100%); object-fit: contain; }
   .km-empresa-texto { flex: 1 1 58mm; min-width: 0; }
-  .km-empresa-nome { font-size: 12pt; font-weight: 800; color: #052f3d; line-height: 1.15; overflow-wrap: anywhere; }
+  .km-empresa-nome { font-size: 12pt; font-weight: 800; color: #1b1b1b; line-height: 1.15; overflow-wrap: anywhere; }
   .km-empresa-nome.longo { font-size: 10.5pt; }
   .km-empresa-nome.muito-longo { font-size: 9.5pt; }
-  .km-empresa-linhas { font-size: 7.5pt; color: #5c6b73; line-height: 1.4; margin-top: 2px; overflow-wrap: anywhere; }
-  .km-empresa-linhas b { color: #1c2a30; font-weight: 600; }
+  .km-empresa-linhas { font-size: 7.5pt; color: #555b61; line-height: 1.4; margin-top: 2px; overflow-wrap: anywhere; }
+  .km-empresa-linhas b { color: #2a2f33; font-weight: 600; }
   /* CNPJ e telefone são indivisíveis (a linha só quebra nos separadores " · "); registro, responsável, endereço e
      e-mail são texto e quebram onde precisar — mas códigos como "CREA-ES 000000/D" e o CEP ficam inteiros (.km-nq) */
   .km-empresa-linhas .km-dado { white-space: nowrap; }
   .km-empresa-linhas .km-dado.km-dado-texto { white-space: normal; }
   .km-nq { white-space: nowrap; }
-  .km-header-doc { min-width: 0; border-left: 3px solid #ffb830; padding-left: 10px; }
-  .km-doc-tipo { font-size: 10.5pt; font-weight: 800; color: #052f3d; text-transform: uppercase; letter-spacing: 0.4px; line-height: 1.2; overflow-wrap: break-word; }
-  .km-doc-num { font-size: 8.5pt; color: #1c2a30; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
-  .km-doc-sub { font-size: 7.5pt; color: #5c6b73; margin-top: 2px; overflow-wrap: anywhere; }
-  .km-header-meta { min-width: 0; max-width: 40mm; justify-self: end; text-align: right; font-size: 7pt; color: #5c6b73; }
-  .km-header-meta .km-emitido { display: block; color: #1c2a30; font-weight: 600; font-size: 7.5pt; margin-top: 1px; }
+  .km-header-doc { min-width: 0; border-left: 3px solid #009246; padding-left: 10px; }
+  .km-doc-tipo { font-size: 10.5pt; font-weight: 800; color: #1b1b1b; text-transform: uppercase; letter-spacing: 0.4px; line-height: 1.2; overflow-wrap: break-word; }
+  .km-doc-num { font-size: 8.5pt; color: #2a2f33; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
+  .km-doc-sub { font-size: 7.5pt; color: #555b61; margin-top: 2px; overflow-wrap: anywhere; }
+  .km-header-meta { min-width: 0; max-width: 40mm; justify-self: end; text-align: right; font-size: 7pt; color: #555b61; }
+  .km-header-meta .km-emitido { display: block; color: #2a2f33; font-weight: 600; font-size: 7.5pt; margin-top: 1px; }
   .km-header-meta .km-lockup { display: inline-block; font-size: 11pt; margin-top: 6px; text-align: right; }
   /* variante compacta (A6 e documentos curtos) */
   .km-header.compacto { display: block; padding-bottom: 5px; margin-bottom: 6px; }
@@ -111,11 +111,11 @@ export const KM_DOC_CSS = `
   /* Nada é cortado com reticências: o texto quebra em outra linha. Cada parte (.km-inteiro: tipo, Nº, período,
      nome do documento) vai inteira para a linha seguinte e só quebra por dentro se for maior que a linha toda.
      O paginador troca a razão social pelo nome fantasia quando a linha não cabe (ver "nomes" em paginarDocumento). */
-  .km-continua { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 7.5pt; color: #5c6b73; border-bottom: 1px solid #d5dce6; padding-bottom: 4px; margin-bottom: 8px; break-inside: avoid; page-break-inside: avoid; }
+  .km-continua { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 7.5pt; color: #555b61; border-bottom: 1px solid #e2e2de; padding-bottom: 4px; margin-bottom: 8px; break-inside: avoid; page-break-inside: avoid; }
   .km-continua > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
   .km-continua > span:first-child { flex: 1 1 auto; }
   .km-continua > span:last-child { flex: 0 0 auto; white-space: nowrap; } /* o lockup nunca é cortado */
-  .km-continua b { color: #052f3d; }
+  .km-continua b { color: #1b1b1b; }
   .km-continua .km-lockup { font-size: 8.5pt; }
   /* Parte de linha indivisível (span/b: tipo, Nº, período, nome do documento no cabeçalho, na continuação e no rodapé).
      Só em elementos de linha: um <div class="km-inteiro"> de template continua bloco comum (margens colapsam). */
@@ -124,24 +124,24 @@ export const KM_DOC_CSS = `
   div.km-inteiro, .km-quadro-inteiro, .km-bloco-inteiro { display: block; break-inside: avoid; page-break-inside: avoid; }
 
   /* ── Rodapé (todas as páginas) ── */
-  .km-footer { display: flex; justify-content: space-between; align-items: center; gap: 2px 10px; font-size: 7pt; color: #5c6b73; border-top: 1px solid #d5dce6; padding-top: 4px; margin-top: 3.5mm; break-inside: avoid; page-break-inside: avoid; }
+  .km-footer { display: flex; justify-content: space-between; align-items: center; gap: 2px 10px; font-size: 7pt; color: #555b61; border-top: 1px solid #e2e2de; padding-top: 4px; margin-top: 3.5mm; break-inside: avoid; page-break-inside: avoid; }
   .km-footer > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-  .km-footer b { color: #052f3d; font-weight: 700; }
-  .km-footer .km-footer-pag { flex: 0 0 auto; color: #1c2a30; font-weight: 600; white-space: nowrap; }
+  .km-footer b { color: #1b1b1b; font-weight: 700; }
+  .km-footer .km-footer-pag { flex: 0 0 auto; color: #2a2f33; font-weight: 600; white-space: nowrap; }
   .km-footer .km-footer-dir { flex: 0 0 auto; text-align: right; white-space: nowrap; }
   .km-footer .km-footer-esq { flex: 1 1 auto; }
   .km-footer .km-lockup { font-size: 7.5pt; }
 
   /* ── Assinaturas ── */
   .km-assinaturas { display: flex; gap: 24px; margin-top: 22px; break-inside: avoid; page-break-inside: avoid; }
-  .km-assinaturas .ass { flex: 1 1 0; min-width: 0; text-align: center; margin-top: 40px; padding-top: 4px; border-top: 1px solid #5c6b73; }
-  .km-assinaturas .ass b { display: block; color: #052f3d; font-size: 8.5pt; overflow-wrap: anywhere; }
-  .km-assinaturas .ass span { display: block; color: #5c6b73; font-size: 7.5pt; margin-top: 1px; }
+  .km-assinaturas .ass { flex: 1 1 0; min-width: 0; text-align: center; margin-top: 40px; padding-top: 4px; border-top: 1px solid #555b61; }
+  .km-assinaturas .ass b { display: block; color: #1b1b1b; font-size: 8.5pt; overflow-wrap: anywhere; }
+  .km-assinaturas .ass span { display: block; color: #555b61; font-size: 7.5pt; margin-top: 1px; }
   .km-assinaturas .ass .km-nq { display: inline; margin: 0; font-size: inherit; }
 
   /* ── Título de seção ── */
-  .sec { font-size: 9.5pt; font-weight: 800; color: #052f3d; text-transform: uppercase; letter-spacing: 0.4px; margin: 12px 0 5px; padding: 0 0 3px; border-bottom: 1.5px solid #ffb830; break-after: avoid; page-break-after: avoid; break-inside: avoid; page-break-inside: avoid; }
-  .sec small { font-weight: 600; font-size: 7.5pt; color: #5c6b73; text-transform: none; letter-spacing: 0; margin-left: 6px; }
+  .sec { font-size: 9.5pt; font-weight: 800; color: #1b1b1b; text-transform: uppercase; letter-spacing: 0.4px; margin: 12px 0 5px; padding: 0 0 3px; border-bottom: 1.5px solid #009246; break-after: avoid; page-break-after: avoid; break-inside: avoid; page-break-inside: avoid; }
+  .sec small { font-weight: 600; font-size: 7.5pt; color: #555b61; text-transform: none; letter-spacing: 0; margin-left: 6px; }
   .km-header + .sec, .km-continua + .sec, .km-pagina-corpo > .sec:first-child { margin-top: 0; }
   /* o mesmo quando o título abre um bloco inteiro (título + quadro) no topo da página */
   .km-header + .km-quadro-inteiro > .sec:first-child, .km-continua + .km-quadro-inteiro > .sec:first-child, .km-pagina-corpo > .km-quadro-inteiro:first-child > .sec:first-child,
@@ -150,15 +150,15 @@ export const KM_DOC_CSS = `
 
   /* ── Tabela padrão ── */
   .quadro { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 8.5pt; margin: 0 0 8px; }
-  .quadro thead th { background: #eef4f6; color: #052f3d; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; text-align: left; padding: 4px 6px; border: 1px solid #d5dce6; vertical-align: bottom; overflow-wrap: normal; line-height: 1.25; } /* cabeçalho quebra só nos espaços, nunca no meio da palavra */
-  .quadro td { padding: 4px 6px; border: 1px solid #d5dce6; vertical-align: top; overflow-wrap: anywhere; line-height: 1.3; }
-  .quadro tbody tr:nth-child(even):not(.total) td { background: #f7fbfc; } /* a zebra nunca toca a linha de total */
-  .quadro tr.total td, .quadro tbody tr.total td { background: #fff7df; font-weight: 700; color: #052f3d; border-top: 1.5px solid #ffb830; }
+  .quadro thead th { background: #eeeeea; color: #1b1b1b; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; text-align: left; padding: 4px 6px; border: 1px solid #e2e2de; vertical-align: bottom; overflow-wrap: normal; line-height: 1.25; } /* cabeçalho quebra só nos espaços, nunca no meio da palavra */
+  .quadro td { padding: 4px 6px; border: 1px solid #e2e2de; vertical-align: top; overflow-wrap: anywhere; line-height: 1.3; }
+  .quadro tbody tr:nth-child(even):not(.total) td { background: #f5f5f2; } /* a zebra nunca toca a linha de total */
+  .quadro tr.total td, .quadro tbody tr.total td { background: #eaf7ef; font-weight: 700; color: #1b1b1b; border-top: 1.5px solid #009246; }
   .quadro th.num, .quadro td.num, .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .quadro th.num, .quadro thead th.num { white-space: normal; } /* o cabeçalho da coluna numérica pode quebrar em duas linhas; nowrap só nos números */
   .quadro th.centro, .quadro td.centro, .centro { text-align: center; }
-  .quadro td.vazio, .vazio { text-align: center; color: #5c6b73; font-style: italic; padding: 8px 6px; }
-  div.vazio { border: 1px dashed #d5dce6; border-radius: 3px; margin: 0 0 8px; background: #fff; }
+  .quadro td.vazio, .vazio { text-align: center; color: #555b61; font-style: italic; padding: 8px 6px; }
+  div.vazio { border: 1px dashed #e2e2de; border-radius: 3px; margin: 0 0 8px; background: #fff; }
   .quadro.compacto { font-size: 7.5pt; }
   .quadro.compacto thead th { font-size: 6.8pt; padding: 3px 4px; }
   .quadro.compacto td { padding: 3px 4px; }
@@ -168,45 +168,45 @@ export const KM_DOC_CSS = `
 
   /* ── Indicadores ── */
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(34mm, 1fr)); gap: 6px; margin: 0 0 10px; break-inside: avoid; page-break-inside: avoid; }
-  .kpi { border: 1px solid #d5dce6; border-radius: 4px; background: #f7fbfc; padding: 6px 8px; text-align: center; min-width: 0; break-inside: avoid; page-break-inside: avoid; }
-  .kpi b { display: block; font-size: 14pt; font-weight: 800; color: #052f3d; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .kpi span { display: block; font-size: 7pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #5c6b73; margin-top: 2px; }
-  .kpi.ok b { color: #1e7f4f; } .kpi.alerta b { color: #b7791f; } .kpi.erro b { color: #b42318; }
+  .kpi { border: 1px solid #e2e2de; border-radius: 4px; background: #f5f5f2; padding: 6px 8px; text-align: center; min-width: 0; break-inside: avoid; page-break-inside: avoid; }
+  .kpi b { display: block; font-size: 14pt; font-weight: 800; color: #1b1b1b; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .kpi span { display: block; font-size: 7pt; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #555b61; margin-top: 2px; }
+  .kpi.ok b { color: #007a3a; } .kpi.alerta b { color: #9a5b00; } .kpi.erro b { color: #b3202c; }
 
   /* ── Caixa de texto (observações, ocorrências) e nota ── */
-  .bloco { border: 1px solid #d5dce6; border-left: 3px solid #0b7285; background: #f7fbfc; border-radius: 3px; padding: 6px 8px; margin: 0 0 8px; font-size: 8.5pt; overflow-wrap: anywhere; break-inside: avoid; page-break-inside: avoid; }
+  .bloco { border: 1px solid #e2e2de; border-left: 3px solid #007a3a; background: #f5f5f2; border-radius: 3px; padding: 6px 8px; margin: 0 0 8px; font-size: 8.5pt; overflow-wrap: anywhere; break-inside: avoid; page-break-inside: avoid; }
   .bloco .rotulo { display: block; margin-bottom: 2px; }
-  .bloco.alerta { border-left-color: #ffb830; background: #fff7df; }
-  .bloco.ok { border-left-color: #1e7f4f; }
-  .bloco.erro { border-left-color: #b42318; }
-  .nota { font-size: 7pt; color: #5c6b73; margin: 4px 0 8px; break-inside: avoid; page-break-inside: avoid; }
+  .bloco.alerta { border-left-color: #c98300; background: #fff7df; }
+  .bloco.ok { border-left-color: #007a3a; }
+  .bloco.erro { border-left-color: #b3202c; }
+  .nota { font-size: 7pt; color: #555b61; margin: 4px 0 8px; break-inside: avoid; page-break-inside: avoid; }
 
   /* ── Fotos: grade de 3 com legenda ── */
   .fotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 8px; }
   .fotos.f4 { grid-template-columns: repeat(4, 1fr); }
   .fotos.f2 { grid-template-columns: repeat(2, 1fr); }
-  .fotos > * { margin: 0; min-width: 0; border: 1px solid #d5dce6; border-radius: 3px; padding: 3px; background: #fff; break-inside: avoid; page-break-inside: avoid; }
+  .fotos > * { margin: 0; min-width: 0; border: 1px solid #e2e2de; border-radius: 3px; padding: 3px; background: #fff; break-inside: avoid; page-break-inside: avoid; }
   .fotos img { display: block; width: 100%; height: 40mm; object-fit: cover; border-radius: 2px; }
   .fotos.f4 img { height: 30mm; }
-  .fotos figcaption, .fotos .legenda { font-size: 7pt; color: #5c6b73; margin-top: 3px; text-align: center; overflow-wrap: anywhere; }
+  .fotos figcaption, .fotos .legenda { font-size: 7pt; color: #555b61; margin-top: 3px; text-align: center; overflow-wrap: anywhere; }
 
   /* ── Grade de pares rótulo/valor (fichas, identificação) ── */
-  .grade-dados { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: #d5dce6; border: 1px solid #d5dce6; margin: 0 0 8px; break-inside: avoid; page-break-inside: avoid; }
+  .grade-dados { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: #e2e2de; border: 1px solid #e2e2de; margin: 0 0 8px; break-inside: avoid; page-break-inside: avoid; }
   .grade-dados.g3 { grid-template-columns: repeat(3, 1fr); }
   .grade-dados.g4 { grid-template-columns: repeat(4, 1fr); }
   .grade-dados > div { background: #fff; padding: 4px 7px; min-width: 0; overflow-wrap: anywhere; }
   .grade-dados .rotulo { display: block; }
-  .grade-dados b { display: block; font-size: 8.5pt; font-weight: 600; color: #1c2a30; margin-top: 1px; }
+  .grade-dados b { display: block; font-size: 8.5pt; font-weight: 600; color: #2a2f33; margin-top: 1px; }
   .grade-dados .c2 { grid-column: span 2; }
   .grade-dados .c3 { grid-column: span 3; }
   .grade-dados .cheio { grid-column: 1 / -1; }
 
   /* ── Selo (situação) e cores de texto ── */
-  .selo { display: inline-block; font-size: 6.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; padding: 1px 5px; border-radius: 3px; border: 1px solid #d5dce6; color: #5c6b73; background: #f7fbfc; white-space: nowrap; }
-  .selo.ok { color: #1e7f4f; border-color: #1e7f4f; background: #fff; }
-  .selo.alerta { color: #b7791f; border-color: #ffb830; background: #fff7df; }
-  .selo.erro { color: #b42318; border-color: #b42318; background: #fff; }
-  .txt-ok { color: #1e7f4f; } .txt-alerta { color: #b7791f; } .txt-erro { color: #b42318; } .txt-cinza { color: #5c6b73; }
+  .selo { display: inline-block; font-size: 6.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; padding: 1px 5px; border-radius: 3px; border: 1px solid #e2e2de; color: #555b61; background: #f5f5f2; white-space: nowrap; }
+  .selo.ok { color: #007a3a; border-color: #007a3a; background: #fff; }
+  .selo.alerta { color: #9a5b00; border-color: #c98300; background: #fff7df; }
+  .selo.erro { color: #b3202c; border-color: #b3202c; background: #fff; }
+  .txt-ok { color: #007a3a; } .txt-alerta { color: #9a5b00; } .txt-erro { color: #b3202c; } .txt-cinza { color: #555b61; }
 
   /* ── Paginação: quebra forçada, "não separar do próximo" e "fica com o anterior" ── */
   .quebra { break-before: page; page-break-before: always; }
@@ -1120,7 +1120,7 @@ export async function abrirOuBaixarHTML(html, filename = "documento", opcoes = {
     container.style.cssText = `
       position: fixed !important; top: 0 !important; left: 0 !important;
       width: 100vw !important; height: 100vh !important;
-      background: #3c454b !important; z-index: 2147483647 !important;
+      background: #3c4349 !important; z-index: 2147483647 !important;
       display: flex !important; flex-direction: column !important;
       font-family: Inter, Arial, Helvetica, sans-serif !important;
     `;
@@ -1128,7 +1128,7 @@ export async function abrirOuBaixarHTML(html, filename = "documento", opcoes = {
     const barra = document.createElement("div");
     barra.className = "km-barra";
     barra.style.cssText = `
-      background: #052f3d !important; color: #fff !important;
+      background: #1b1b1b !important; color: #fff !important;
       padding: 8px 10px !important; padding-top: calc(8px + env(safe-area-inset-top, 0px)) !important;
       display: flex !important; gap: 6px !important; flex-wrap: wrap !important; align-items: center !important;
       flex-shrink: 0 !important; box-shadow: 0 2px 10px rgba(0,0,0,0.35) !important;
@@ -1139,13 +1139,13 @@ export async function abrirOuBaixarHTML(html, filename = "documento", opcoes = {
       b.style.cssText = `background:${cor};${largo ? "flex:1;min-width:100px;" : ""}`;
       return b;
     };
-    const btnBaixar = botao("📥 BAIXAR", "#b42318", true);
-    const btnCompartilhar = botao("📤 ENVIAR", "#1e7f4f", true);
-    const btnImprimir = botao("🖨️ IMPRIMIR", "#0b7285", true);
+    const btnBaixar = botao("📥 BAIXAR", "#b3202c", true);
+    const btnCompartilhar = botao("📤 ENVIAR", "#007a3a", true);
+    const btnImprimir = botao("🖨️ IMPRIMIR", "#007a3a", true);
     btnImprimir.title = "Imprimir";
-    const btnZoomIn = botao("🔍+", "#5c6b73");
-    const btnZoomOut = botao("🔍−", "#5c6b73");
-    const btnFechar = botao("✕", "#5c6b73");
+    const btnZoomIn = botao("🔍+", "#555b61");
+    const btnZoomOut = botao("🔍−", "#555b61");
+    const btnFechar = botao("✕", "#555b61");
     barra.append(btnBaixar, btnCompartilhar, btnImprimir, btnZoomIn, btnZoomOut, btnFechar);
 
     const scrollArea = document.createElement("div");
@@ -1236,7 +1236,7 @@ export async function abrirOuBaixarHTML(html, filename = "documento", opcoes = {
         const esperarFontes = () => {
           const f = janela.document.fonts;
           if (!f) return Promise.resolve();
-          return Promise.all(["800 12pt Barlow", "400 9pt Inter", "600 9pt Inter", "700 9pt Inter", "800 9pt Inter"].map(x => f.load(x).catch(() => null))).then(() => f.ready);
+          return Promise.all(["800 12pt Montserrat", "400 9pt Inter", "600 9pt Inter", "700 9pt Inter", "800 9pt Inter"].map(x => f.load(x).catch(() => null))).then(() => f.ready);
         };
         const link = janela.document.createElement("link");
         link.rel = "stylesheet";
@@ -1310,19 +1310,19 @@ export async function abrirOuBaixarHTML(html, filename = "documento", opcoes = {
       overlay.id = "km-pdf-ios-overlay";
       overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;font-family:-apple-system,Inter,Arial,sans-serif;";
 
-      const corBtn = modo === "compartilhar" ? "#1e7f4f" : "#b42318";
+      const corBtn = modo === "compartilhar" ? "#007a3a" : "#b3202c";
       const tituloModo = modo === "compartilhar" ? "📤 Compartilhar PDF" : "📥 Salvar PDF";
       const subtitulo = modo === "compartilhar"
         ? "Para enviar pro fornecedor / WhatsApp:"
         : "Para salvar nos Arquivos:";
 
       overlay.innerHTML = `
-        <div style="background:#fff;border-radius:18px;padding:18px;max-width:380px;width:100%;max-height:92vh;overflow-y:auto;color:#1c2a30;">
+        <div style="background:#fff;border-radius:18px;padding:18px;max-width:380px;width:100%;max-height:92vh;overflow-y:auto;color:#2a2f33;">
           <div style="text-align:center;font-size:42px;">📄</div>
-          <div style="text-align:center;font-size:17px;font-weight:800;color:#052f3d;margin:4px 0;">${tituloModo}</div>
-          <div style="text-align:center;font-size:10px;color:#5c6b73;margin-bottom:12px;word-break:break-all;">${esc(nomeArq)}</div>
+          <div style="text-align:center;font-size:17px;font-weight:800;color:#1b1b1b;margin:4px 0;">${tituloModo}</div>
+          <div style="text-align:center;font-size:10px;color:#555b61;margin-bottom:12px;word-break:break-all;">${esc(nomeArq)}</div>
 
-          <div style="background:#f0fdf4;border-radius:10px;padding:12px;font-size:13px;color:#14532d;margin-bottom:12px;line-height:1.6;">
+          <div style="background:#eaf7ef;border-radius:10px;padding:12px;font-size:13px;color:#006b33;margin-bottom:12px;line-height:1.6;">
             <b style="font-size:13px;">📱 ${subtitulo}</b><br/>
             <b>1.</b> Toca em <b>"Abrir PDF"</b> abaixo (vai abrir em nova aba)<br/>
             <b>2.</b> Toca no botão <b>↗️ Compartilhar</b> do Safari (parte de baixo da tela)<br/>
@@ -1341,7 +1341,7 @@ export async function abrirOuBaixarHTML(html, filename = "documento", opcoes = {
 
           <a href="${blobUrl}" target="_blank" rel="noopener" style="display:block;background:${corBtn};color:#fff;text-align:center;border-radius:12px;padding:14px;width:100%;font-weight:800;text-decoration:none;font-size:15px;margin-bottom:8px;box-shadow:0 4px 12px ${corBtn}66;">📄 Abrir PDF em nova aba</a>
 
-          <button id="km-pdf-fechar" style="background:#e5e7eb;color:#374151;border:none;border-radius:12px;padding:11px;width:100%;font-weight:700;cursor:pointer;font-size:13px;">Fechar</button>
+          <button id="km-pdf-fechar" style="background:#e2e2de;color:#454b51;border:none;border-radius:12px;padding:11px;width:100%;font-weight:700;cursor:pointer;font-size:13px;">Fechar</button>
         </div>
       `;
       document.body.appendChild(overlay);

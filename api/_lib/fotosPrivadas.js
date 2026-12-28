@@ -39,6 +39,15 @@ export function podeAcessarFoto(perfil, empresaId, obraId) {
     && obraId != null && String(perfil.obraId) === String(obraId);
 }
 
+// Apagar exige o mesmo acesso de ver a foto e, além disso, ser do escritório ou ter
+// enviado a foto. O encarregado apaga as próprias fotos da obra dele, nunca as dos
+// outros; foto antiga sem autorUid só o escritório apaga.
+export function podeApagarFoto(perfil, empresaId, registro, uid) {
+  if (!podeAcessarFoto(perfil, empresaId, registro?.obraId)) return false;
+  if (perfil.perfil === "gestor") return true;
+  return typeof uid === "string" && uid !== "" && registro?.autorUid === uid;
+}
+
 // Confere a assinatura binária, além do MIME fornecido. Nunca aceita SVG/HTML.
 export function mimeRaster(bytes) {
   if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";

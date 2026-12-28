@@ -1,21 +1,22 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, Legend } from "recharts";
-import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T } from "../theme.js";
-import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm } from "../utils.js";
+import { NAVY, NAVY2, GOLD, GREEN, RED, ORANGE, BLUE, LIGHT, labelS, inputS, dateS, selS, bigBtn, css, T, ACAO, N, DISPLAY_FONT } from "../theme.js";
+import { hojeStr, fmtData, ultimosDias, dataPascoa, feriadosDoAno, feriadoEm, proximaSituacaoEquip } from "../utils.js";
 import { cloudRefs, enviarFotoNuvem, observarFotosNuvem, semUndefined, enviarDocNuvem, removerDocNuvem, observarColecaoNuvem, store } from "../lib/store.js";
 import { FILE_DB_VERSION, FILE_STORE_NAME, openFileDB, fileStore, lerArquivoComoBase64, formatarTamanhoBytes, iconePorTipoArquivo } from "../lib/fileStore.js";
 import { carregarScript, carregarPDFLibs, KM_PDF_PAGE_CSS, KM_PDF_CSS, gerarHeaderHTML, gerarFooterHTML, gerarAssinaturasHTML, fmtQtd, abrirOuBaixarHTML } from "../lib/pdf.js";
-import { reduzirImagem } from "../lib/imagem.js";
+import { useFotoDoFormulario, ROTULO_PREPARANDO } from "../lib/useFotoDoFormulario.js";
 import { useTema } from "../lib/useTema.js";
 import { DEFAULT_FORNECEDORES, DEFAULT_OBRAS, DEFAULT_TRABALHADORES, gerarDadosMes30Dias, DEFAULT_EQUIPS, CARGOS, detectarUnidade, CATALOGO_KM_FULL, CAT_KM_BUSCA, CAT_KM_CATEGORIAS, CAT_KM_SUBCATEGORIAS, MATERIAIS_BANCO_DETALHADO, MATERIAIS_BANCO, MATERIAIS, CATALOGO_FROTA, CATALOGO_FROTA_NOMES, CATALOGO_EQUIPAMENTOS, CATALOGO_EQUIPAMENTOS_NOMES, MATERIAL_INFO, EQUIP_COLOR, STATUS_COLOR, EMPRESA_TEMPLATE, DEFAULT_FUNC_ESCRITORIO, DEFAULT_ATIVOS, VALOR_HORA_CARGO } from "../data/catalogos.js";
-import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade } from "../components/ui.jsx";
+import { Badge, Btn, EmptyState, KMHeader, KMFooter, FotoViewer, Modal, confirmar, Assinatura, Grade, IconeLapis, IconeLixeira, CartaoGrafico, dicaGrafico } from "../components/ui.jsx";
 import { normId, mesmoId } from "../lib/ids.js";
+import { numeroBR } from "../lib/folha.js";
+import { dataBr, diasAte } from "../lib/datas.js";
 
 export function TelaEquip({ obra, equips, onBack, onSaveEquips }) {
   const obraEquips = equips.filter(e => mesmoId(e.obraId, obra.id));
   const [local, setLocal] = useState(obraEquips);
-  const ciclo = { "Em Uso": "Disponível", "Disponível": "Em Uso", "Quebrada": "Disponível" };
-  const toggle = (id) => setLocal(es => es.map(e => mesmoId(e.id, id) ? { ...e, status: ciclo[e.status] } : e));
+  const toggle = (id) => setLocal(es => es.map(e => mesmoId(e.id, id) ? { ...e, status: proximaSituacaoEquip(e.status, equips.find(x => mesmoId(x.id, id))?.status) } : e));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
@@ -32,7 +33,7 @@ export function TelaEquip({ obra, equips, onBack, onSaveEquips }) {
           </div>
         ))}
         {local.length === 0 && <div style={{ textAlign: "center", color: T.texto3, padding: 30 }}>Nenhum equipamento nesta obra.</div>}
-        <Btn label="💾 Salvar Alterações" color={GREEN} onClick={() => { onSaveEquips(local); onBack(); }} style={{ marginTop: 8 }} />
+        <Btn label="Salvar Alterações" color={GREEN} onClick={() => { onSaveEquips(local); onBack(); }} style={{ marginTop: 8 }} />
       </div>
       <KMFooter />
     </div>
@@ -82,14 +83,14 @@ export function TelaEquipamentosGestao({ obras, equips, onBack, onAdd, onEditar,
                 <div style={{ fontWeight: 700, color: T.titulo, fontSize: 14 }}>{eq.nome}</div>
                 <div style={{ fontSize: 11, color: T.texto3 }}>{eq.codigo} • {obra?.nome}</div>
               </div>
-              <Badge label={eq.status} color={EQUIP_COLOR[eq.status] || "#888"} small />
-              <button onClick={() => abrirEdit(eq)} style={{ background: "none", border: "none", color: BLUE, fontSize: 16, marginLeft: 8, cursor: "pointer" }}>✏️</button>
-              <button onClick={() => onRemover(eq.id)} style={{ background: T.erroFundo, border: `2px solid ${RED}`, color: RED, fontSize: 16, marginLeft: 4, cursor: "pointer", padding: "6px 10px", borderRadius: 8, fontWeight: 800, touchAction: "manipulation", WebkitTapHighlightColor: "rgba(214,59,59,0.3)" }}>🗑️</button>
+              <Badge label={eq.status} color={EQUIP_COLOR[eq.status] || "#767b81"} small />
+              <button onClick={() => abrirEdit(eq)} className="km-botao-icone" title="Editar" style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0 }}><IconeLapis /></button>
+              <button onClick={() => { confirmar(`Remover ${eq.nome}?`, () => { onRemover(eq.id); }); }} className="km-botao-remover" title="Remover" style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
             </div>
           );
         })}
         {lista.length === 0 && <div style={{ textAlign: "center", color: T.texto3, padding: 20 }}>Nenhum equipamento.</div>}
-        <Btn label="➕ Adicionar Equipamento" color={NAVY} onClick={abrirNovo} style={{ marginTop: 8 }} />
+        <Btn label="+ Adicionar equipamento" color={ACAO} onClick={abrirNovo} style={{ marginTop: 8 }} />
       </div>
       <KMFooter />
 
@@ -153,11 +154,7 @@ export function TelaAtivos({ obras, ativos, abastecimentos, onBack, onAdd, onEdi
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const setAB = (k, v) => setFormAbast(f => ({ ...f, [k]: v }));
 
-  const handleFotoCupom = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    reduzirImagem(file).then(dataUrl => setAB("fotoCupom", dataUrl)).catch(() => alert("Não foi possível ler a foto. Tente outra."));
-  };
+  const { preparando, prepararFoto, outroFormulario } = useFotoDoFormulario(setAB);
 
   const lista = filtroObra === "todas" ? ativos : ativos.filter(a => mesmoId(a.obraId, filtroObra));
   const TIPOS = ["Retroescavadeira", "Caminhão", "Betoneira Móvel", "Empilhadeira", "Caminhão Pipa", "Caminhonete", "Outro"];
@@ -165,7 +162,7 @@ export function TelaAtivos({ obras, ativos, abastecimentos, onBack, onAdd, onEdi
   const abrirNovo = () => { setEditandoId(null); setForm({ tipo: "Retroescavadeira", nome: "", placa: "", obraId: "", horimetro: 0, valorHora: 80, status: "Ativo" }); setModal(true); };
   const abrirEdit = (a) => { setEditandoId(a.id); setForm(a); setModal(true); };
   const salvar = () => {
-    if (!form.nome || !form.placa || !form.obraId) return;
+    if (!form.nome || !form.obraId) { alert("⚠️ Informe o nome e a obra da máquina."); return; } // betoneira e retro não têm placa
     if (editandoId) onEditar({ ...form, id: editandoId, obraId: normId(form.obraId), horimetro: parseFloat(form.horimetro) || 0, valorHora: parseFloat(form.valorHora) || 0 });
     else onAdd({ ...form, id: Date.now(), obraId: normId(form.obraId), horimetro: parseFloat(form.horimetro) || 0, valorHora: parseFloat(form.valorHora) || 0 });
     setModal(false);
@@ -202,23 +199,34 @@ export function TelaAtivos({ obras, ativos, abastecimentos, onBack, onAdd, onEdi
           const meusAbast = abastecimentos.filter(x => mesmoId(x.ativoId, a.id));
           const totalAbast = meusAbast.reduce((s, x) => s + x.valor, 0);
           return (
-            <div key={a.id} style={{ background: T.superficie, borderRadius: 12, padding: 12, boxShadow: T.sombra }}>
+            <div key={a.id} style={{ background: T.superficie, borderRadius: 12, padding: 12, border: `1px solid ${T.borda}`, boxShadow: T.sombra }}>
               <div style={{ display: "flex", alignItems: "center", marginBottom: 8 }}>
                 <div style={{ fontSize: 32, marginRight: 12 }}>{ICONS[a.tipo] || "⚙️"}</div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 700, color: T.titulo, fontSize: 14 }}>{a.nome}</div>
                   <div style={{ fontSize: 11, color: T.texto2 }}>{a.tipo} • {a.placa}</div>
-                  <div style={{ fontSize: 11, color: BLUE }}>📍 {obra?.nome || "—"}</div>
+                  <div style={{ fontSize: 11, color: T.texto3 }}>{obra?.nome || "—"}</div>
                 </div>
-                <button onClick={() => abrirEdit(a)} style={{ background: "none", border: "none", color: BLUE, fontSize: 16, cursor: "pointer" }}>✏️</button>
-                <button onClick={() => { confirmar(`Remover ${a.nome}?`, () => { onRemover(a.id); }); }} style={{ background: T.erroFundo, border: `2px solid ${RED}`, color: RED, fontSize: 16, cursor: "pointer", marginLeft: 4, padding: "6px 10px", borderRadius: 8, fontWeight: 800, touchAction: "manipulation", WebkitTapHighlightColor: "rgba(214,59,59,0.3)" }}>🗑️</button>
+                <button onClick={() => abrirEdit(a)} className="km-botao-icone" title="Editar" style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0 }}><IconeLapis /></button>
+                <button onClick={() => { confirmar(`Remover ${a.nome}?`, () => { onRemover(a.id); }); }} className="km-botao-remover" title="Remover" style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
               </div>
-              <div style={{ display: "flex", gap: 6, marginBottom: 8, fontSize: 11 }}>
-                <span style={{ background: T.infoFundo, color: BLUE, padding: "3px 8px", borderRadius: 4, fontWeight: 700 }}>⏱️ {a.horimetro}h</span>
-                <span style={{ background: T.sucessoFundo, color: GREEN, padding: "3px 8px", borderRadius: 4, fontWeight: 700 }}>R$ {a.valorHora}/h</span>
-                {totalAbast > 0 && <span style={{ background: T.avisoFundo, color: ORANGE, padding: "3px 8px", borderRadius: 4, fontWeight: 700 }}>⛽ R$ {totalAbast.toFixed(2)}</span>}
+              <div style={{ display: "flex", gap: 18, marginBottom: 10, paddingTop: 8, borderTop: `1px solid ${T.borda}` }}>
+                <div>
+                  <div style={{ fontSize: 9.5, letterSpacing: "0.08em", textTransform: "uppercase", color: T.texto3, fontWeight: 700, marginBottom: 2 }}>Horímetro</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: T.titulo, fontVariantNumeric: "tabular-nums" }}>{a.horimetro}<span style={{ fontSize: 11, fontWeight: 600, color: T.texto2 }}> h</span></div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 9.5, letterSpacing: "0.08em", textTransform: "uppercase", color: T.texto3, fontWeight: 700, marginBottom: 2 }}>Valor/hora</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: T.titulo, fontVariantNumeric: "tabular-nums" }}><span style={{ fontSize: 11, fontWeight: 600, color: T.texto2 }}>R$ </span>{a.valorHora}</div>
+                </div>
+                {totalAbast > 0 && (
+                  <div>
+                    <div style={{ fontSize: 9.5, letterSpacing: "0.08em", textTransform: "uppercase", color: T.texto3, fontWeight: 700, marginBottom: 2 }}>Combustível</div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: T.titulo, fontVariantNumeric: "tabular-nums" }}><span style={{ fontSize: 11, fontWeight: 600, color: T.texto2 }}>R$ </span>{totalAbast.toFixed(2)}</div>
+                  </div>
+                )}
               </div>
-              <button onClick={() => setModalAbast(a)} style={{ width: "100%", padding: "8px", borderRadius: 8, border: "none", background: ORANGE, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 12 }}>⛽ Registrar Abastecimento</button>
+              <button onClick={() => { outroFormulario(); setModalAbast(a); }} style={{ width: "100%", padding: "9px", borderRadius: 8, border: `1px solid ${T.acentoBorda}`, background: "transparent", color: T.acento, fontWeight: 700, cursor: "pointer", fontSize: 12 }}>Registrar abastecimento</button>
             </div>
           );
         })}
@@ -232,7 +240,7 @@ export function TelaAtivos({ obras, ativos, abastecimentos, onBack, onAdd, onEdi
             cor={ORANGE}
           />
         )}
-        <Btn label="➕ Cadastrar Ativo" color={NAVY} onClick={abrirNovo} style={{ marginTop: 8 }} />
+        <Btn label="+ Cadastrar ativo" color={ACAO} onClick={abrirNovo} style={{ marginTop: 8 }} />
       </div>
       <KMFooter />
 
@@ -289,7 +297,7 @@ export function TelaAtivos({ obras, ativos, abastecimentos, onBack, onAdd, onEdi
         <label style={labelS}>Horímetro / Odômetro atual</label>
         <input value={formAbast.horimetro} onChange={e => setAB("horimetro", e.target.value)} type="number" placeholder={modalAbast?.horimetro?.toString()} style={inputS} />
 
-        <label style={labelS}>📸 Foto do Cupom</label>
+        <label style={labelS}>Foto do Cupom</label>
         {formAbast.fotoCupom ? (
           <div style={{ position: "relative", marginBottom: 12 }}>
             <img src={formAbast.fotoCupom} alt="Cupom" style={{ width: "100%", borderRadius: 10, border: `1.5px solid ${T.borda}` }} />
@@ -298,11 +306,11 @@ export function TelaAtivos({ obras, ativos, abastecimentos, onBack, onAdd, onEdi
         ) : (
           <label style={{ display: "block", padding: 14, borderRadius: 10, border: `1.5px dashed ${T.borda2}`, background: T.superficie2, textAlign: "center", cursor: "pointer", fontSize: 13, color: T.texto2, marginBottom: 12 }}>
             📷 Tirar foto do cupom fiscal
-            <input type="file" accept="image/*" capture="environment" onChange={handleFotoCupom} style={{ display: "none" }} />
+            <input type="file" accept="image/*" capture="environment" onChange={e => prepararFoto("fotoCupom", e.target.files?.[0])} style={{ display: "none" }} />
           </label>
         )}
 
-        <Btn label="✓ REGISTRAR" color={GREEN} onClick={abastecer} />
+        <Btn label={preparando ? ROTULO_PREPARANDO : "REGISTRAR"} color={GREEN} disabled={preparando} onClick={abastecer} />
       </Modal>
     </div>
   );
@@ -381,7 +389,7 @@ export function TelaFrota({ obras, ativos, abastecimentos, onBack, onNav }) {
     });
   }
 
-  const cores = ["#0f2151", "#f5a623", "#2aa84f", "#dc2626", "#7c3aed", "#0891b2", "#ea580c"];
+  
 
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
@@ -390,24 +398,25 @@ export function TelaFrota({ obras, ativos, abastecimentos, onBack, onNav }) {
 
         {/* Filtros */}
         <div style={{ background: T.superficie, borderRadius: 12, padding: 12, marginBottom: 12, boxShadow: T.sombra }}>
-          <label style={labelS}>📅 Período</label>
-          <div style={{ display: "flex", gap: 4, marginBottom: 8 }}>
+          <label style={labelS}>Período</label>
+          <div role="group" style={{ display: "flex", gap: 3, marginBottom: 10, background: T.superficie2, border: `1px solid ${T.borda}`, borderRadius: 10, padding: 3 }}>
             {[
-              { v: "semana", l: "7d" },
-              { v: "mes", l: "30d" },
-              { v: "trimestre", l: "90d" },
+              { v: "semana", l: "7 dias" },
+              { v: "mes", l: "30 dias" },
+              { v: "trimestre", l: "90 dias" },
               { v: "ano", l: "1 ano" },
             ].map(p => (
-              <button key={p.v} onClick={() => setPeriodo(p.v)} style={{
-                flex: 1, padding: "6px 4px", borderRadius: 6,
-                border: "none",
-                background: periodo === p.v ? NAVY : T.superficie2,
-                color: periodo === p.v ? "#fff" : T.texto2,
-                fontSize: 11, fontWeight: 700, cursor: "pointer"
+              <button key={p.v} onClick={() => setPeriodo(p.v)} aria-pressed={periodo === p.v} style={{
+                flex: 1, padding: "7px 4px", borderRadius: 7,
+                border: periodo === p.v ? `1px solid ${T.borda2}` : "1px solid transparent",
+                background: periodo === p.v ? T.superficie : "transparent",
+                color: periodo === p.v ? T.titulo : T.texto2,
+                boxShadow: periodo === p.v ? T.sombra : "none",
+                fontSize: 12, fontWeight: periodo === p.v ? 700 : 600, cursor: "pointer", transition: "background .15s, color .15s"
               }}>{p.l}</button>
             ))}
           </div>
-          <label style={labelS}>🚗 Veículo</label>
+          <label style={labelS}>Veículo</label>
           <select value={filtroAtivo} onChange={e => setFiltroAtivo(normId(e.target.value) ?? "todos")} style={selS}>
             <option value="todos">Todos os veículos</option>
             {(ativos || []).map(a => <option key={a.id} value={a.id}>{a.nome}</option>)}
@@ -415,42 +424,40 @@ export function TelaFrota({ obras, ativos, abastecimentos, onBack, onNav }) {
         </div>
 
         {/* KPIs */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
-          <div style={{ background: `linear-gradient(135deg,${ORANGE},#dc7e00)`, color: "#fff", borderRadius: 12, padding: 14 }}>
-            <div style={{ fontSize: 10, opacity: 0.85, textTransform: "uppercase", letterSpacing: 0.5 }}>💰 Total gasto</div>
-            <div style={{ fontSize: 22, fontWeight: 900, marginTop: 4 }}>R$ {totalGasto.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-            <div style={{ fontSize: 10, opacity: 0.85, marginTop: 2 }}>{totalAbastecimentos} abastecimentos</div>
-          </div>
-          <div style={{ background: `linear-gradient(135deg,${BLUE},#0c4a6e)`, color: "#fff", borderRadius: 12, padding: 14 }}>
-            <div style={{ fontSize: 10, opacity: 0.85, textTransform: "uppercase", letterSpacing: 0.5 }}>⛽ Litros</div>
-            <div style={{ fontSize: 22, fontWeight: 900, marginTop: 4 }}>{totalLitros.toFixed(0)}L</div>
-            <div style={{ fontSize: 10, opacity: 0.85, marginTop: 2 }}>R$ {valorPorLitro.toFixed(2)}/litro</div>
-          </div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
+          {[
+            { r: "Total gasto", v: "R$ " + totalGasto.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), n: totalAbastecimentos + (totalAbastecimentos === 1 ? " abastecimento" : " abastecimentos") },
+            { r: "Litros", v: totalLitros.toFixed(0) + " L", n: "R$ " + valorPorLitro.toFixed(2) + " por litro" },
+          ].map(k => (
+            <div key={k.r} style={{ background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 12, padding: "14px 16px", boxShadow: T.sombra }}>
+              <div style={{ fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase", color: T.texto3, fontWeight: 700 }}>{k.r}</div>
+              <div style={{ fontFamily: DISPLAY_FONT, fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em", color: T.titulo, marginTop: 6, fontVariantNumeric: "tabular-nums" }}>{k.v}</div>
+              <div style={{ fontSize: 11, color: T.texto2, marginTop: 3, fontWeight: 600 }}>{k.n}</div>
+            </div>
+          ))}
         </div>
 
         {/* Gráfico evolução */}
-        <div style={{ background: T.superficie, borderRadius: 12, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-          <div style={{ fontWeight: 800, color: T.titulo, fontSize: 13, marginBottom: 8 }}>📈 Evolução (últimos 14 dias)</div>
+        <CartaoGrafico titulo="Gasto por dia" sub="últimos 14 dias">
           {evolucao.every(e => e.valor === 0) ? (
-            <div style={{ color: T.texto3, fontSize: 11, textAlign: "center", padding: 16 }}>Sem abastecimentos nos últimos 14 dias.</div>
+            <div style={{ color: T.texto3, fontSize: 12, padding: "12px 0" }}>Sem abastecimentos nos últimos 14 dias.</div>
           ) : (
-            <ResponsiveContainer width="100%" height={140}>
-              <LineChart data={evolucao}>
-                <CartesianGrid strokeDasharray="3 3" stroke={paleta.grade} />
-                <XAxis dataKey="dia" tick={{ fontSize: 9, fill: paleta.texto2 }} stroke={paleta.texto2} interval={1} />
-                <YAxis tick={{ fontSize: 9, fill: paleta.texto2 }} stroke={paleta.texto2} tickFormatter={(v) => "R$ " + v} />
-                <Tooltip formatter={(v) => "R$ " + v.toFixed(2)} contentStyle={{ background: paleta.superficie, border: `1px solid ${paleta.borda}`, color: paleta.texto }} labelStyle={{ color: paleta.texto }} />
-                <Line type="monotone" dataKey="valor" stroke={ORANGE} strokeWidth={2} dot={{ r: 3 }} />
+            <ResponsiveContainer width="100%" height={170}>
+              <LineChart data={evolucao} margin={{ top: 4, right: 8, left: -8, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke={paleta.grade} />
+                <XAxis dataKey="dia" tick={{ fontSize: 10, fill: paleta.texto2 }} tickLine={false} axisLine={{ stroke: paleta.grade }} interval={1} />
+                <YAxis tick={{ fontSize: 10, fill: paleta.texto2 }} tickLine={false} axisLine={false} width={56} tickFormatter={(v) => "R$ " + v} />
+                <Tooltip {...dicaGrafico(paleta)} formatter={(v) => ["R$ " + v.toFixed(2), "Gasto"]} />
+                <Line type="monotone" dataKey="valor" stroke={paleta.serie.tinta} strokeWidth={2} dot={{ r: 3, fill: paleta.superficie, stroke: paleta.serie.tinta, strokeWidth: 2 }} activeDot={{ r: 5, fill: paleta.serie.tinta, stroke: paleta.superficie, strokeWidth: 2 }} />
               </LineChart>
             </ResponsiveContainer>
           )}
-        </div>
+        </CartaoGrafico>
 
         {/* Por veículo (barras) */}
-        <div style={{ background: T.superficie, borderRadius: 12, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-          <div style={{ fontWeight: 800, color: T.titulo, fontSize: 13, marginBottom: 8 }}>🚗 Gasto por veículo</div>
+        <CartaoGrafico titulo="Gasto por veículo">
           {porVeiculo.length === 0 ? (
-            <div style={{ color: T.texto3, fontSize: 11, textAlign: "center", padding: 16 }}>Nenhum abastecimento no período.</div>
+            <div style={{ color: T.texto3, fontSize: 12, padding: "12px 0" }}>Nenhum abastecimento no período.</div>
           ) : (
             <>
               {porVeiculo.map((v, i) => {
@@ -464,13 +471,13 @@ export function TelaFrota({ obras, ativos, abastecimentos, onBack, onNav }) {
                       </div>
                       <div style={{ fontSize: 11, fontWeight: 800, color: T.titulo }}>R$ {v.gasto.toFixed(2)}</div>
                     </div>
-                    <div style={{ height: 8, background: T.superficie2, borderRadius: 4, overflow: "hidden" }}>
-                      <div style={{ width: pct + "%", height: "100%", background: cores[i % cores.length], transition: "width 0.3s" }}></div>
+                    <div style={{ height: 10, background: T.superficie2, borderRadius: 5, overflow: "hidden" }}>
+                      <div style={{ width: pct + "%", height: "100%", background: paleta.serie.tinta, borderRadius: "0 5px 5px 0", transition: "width 0.3s" }}></div>
                     </div>
                     <div style={{ fontSize: 9, color: T.texto2, marginTop: 2 }}>
                       {v.litros.toFixed(0)}L • {v.qtd} abastecimentos
                       {v.ativo.consumoMedio && v.litros > 0 && (
-                        <span> • Consumo médio: <b style={{ color: GREEN }}>{v.ativo.consumoMedio} {v.ativo.tipo === "Retroescavadeira" ? "L/h" : "km/L"}</b></span>
+                        <span> • Consumo médio: <b style={{ color: T.titulo }}>{v.ativo.consumoMedio} {v.ativo.tipo === "Retroescavadeira" ? "L/h" : "km/L"}</b></span>
                       )}
                     </div>
                   </div>
@@ -478,17 +485,16 @@ export function TelaFrota({ obras, ativos, abastecimentos, onBack, onNav }) {
               })}
             </>
           )}
-        </div>
+        </CartaoGrafico>
 
         {/* Por obra */}
         {porObra.length > 0 && (
-          <div style={{ background: T.superficie, borderRadius: 12, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
-            <div style={{ fontWeight: 800, color: T.titulo, fontSize: 13, marginBottom: 8 }}>🏗️ Gasto por obra</div>
+          <CartaoGrafico titulo="Gasto por obra">
             {porObra.map((o, i) => {
               const pct = (o.gasto / totalGasto) * 100;
               return (
                 <div key={o.obra.id} style={{ display: "flex", alignItems: "center", padding: "6px 0", borderBottom: i < porObra.length - 1 ? `1px solid ${T.borda}` : "none" }}>
-                  <div style={{ width: 8, height: 36, borderRadius: 4, background: cores[i % cores.length], marginRight: 10 }}></div>
+                  <div style={{ width: 4, height: 34, borderRadius: 2, background: paleta.serie.tinta, marginRight: 12 }}></div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 12, fontWeight: 600, color: T.titulo }}>{o.obra.nome}</div>
                     <div style={{ fontSize: 9, color: T.texto2 }}>{o.qtd} abastecimentos • {pct.toFixed(1)}% do total</div>
@@ -497,14 +503,14 @@ export function TelaFrota({ obras, ativos, abastecimentos, onBack, onNav }) {
                 </div>
               );
             })}
-          </div>
+          </CartaoGrafico>
         )}
 
         {/* Lista de veículos pra editar */}
         <div style={{ background: T.superficie, borderRadius: 12, padding: 14, marginBottom: 12, boxShadow: T.sombra }}>
           <div style={{ display: "flex", alignItems: "center", marginBottom: 8 }}>
-            <div style={{ flex: 1, fontWeight: 800, color: T.titulo, fontSize: 13 }}>🚙 Frota cadastrada ({(ativos || []).length})</div>
-            <button onClick={() => onNav && onNav("ativos")} style={{ background: NAVY, color: "#fff", border: "none", borderRadius: 6, padding: "4px 10px", fontSize: 10, fontWeight: 700, cursor: "pointer" }}>Gerenciar</button>
+            <div style={{ flex: 1, fontFamily: DISPLAY_FONT, fontWeight: 700, letterSpacing: "-0.01em", color: T.titulo, fontSize: 15 }}>Frota cadastrada <span style={{ color: T.texto3, fontWeight: 600, fontSize: 12 }}>{(ativos || []).length}</span></div>
+            <button onClick={() => onNav && onNav("ativos")} style={{ background: "transparent", color: T.acento, border: `1px solid ${T.acentoBorda}`, borderRadius: 8, padding: "5px 12px", fontSize: 11, fontWeight: 700, cursor: "pointer" }}>Gerenciar</button>
           </div>
           {(ativos || []).map(a => (
             <div key={a.id} style={{ display: "flex", alignItems: "center", padding: "6px 0", borderBottom: `1px solid ${T.borda}` }}>
@@ -531,15 +537,15 @@ export function TelaFrota({ obras, ativos, abastecimentos, onBack, onNav }) {
    DESPESAS AVULSAS — Pipa, Frete, Almoço motorista, etc
 ════════════════════════════════════ */
 export const CATEGORIAS_DESPESA = [
-  { id: "pipa",     nome: "💧 Pipa d'água",         cor: "#0891b2", desc: "Caminhão pipa pra molhar a obra" },
-  { id: "frete",    nome: "🚛 Frete avulso",        cor: "#0f2151", desc: "Transporte de material/equipamento" },
-  { id: "almoco",   nome: "🍱 Almoço de terceiros", cor: "#f97316", desc: "Almoço motorista/visita do fornecedor" },
-  { id: "solo",     nome: "🚜 Viagem de solo/bica", cor: "#92400e", desc: "Caminhões trazendo material" },
-  { id: "hospedagem", nome: "🏨 Hospedagem",        cor: "#7c3aed", desc: "Estadia equipe externa" },
-  { id: "diaria_extra", nome: "💵 Diária extra",    cor: "#dc2626", desc: "Pagamento avulso fora da folha" },
-  { id: "manutencao_avulsa", nome: "🔧 Manutenção avulsa", cor: "#525252", desc: "Conserto pontual" },
-  { id: "taxas",    nome: "📋 Taxas / impostos",    cor: "#16a34a", desc: "Taxas, alvarás, ART" },
-  { id: "outros",   nome: "💸 Outros",              cor: "#6b7280", desc: "Outras despesas avulsas" },
+  { id: "pipa",     nome: "💧 Pipa d'água",         cor: "#007a3a", desc: "Caminhão pipa pra molhar a obra" },
+  { id: "frete",    nome: "🚛 Frete avulso",        cor: "#1b1b1b", desc: "Transporte de material/equipamento" },
+  { id: "almoco",   nome: "🍱 Almoço de terceiros", cor: "#9a5b00", desc: "Almoço motorista/visita do fornecedor" },
+  { id: "solo",     nome: "🚜 Viagem de solo/bica", cor: "#7b4400", desc: "Caminhões trazendo material" },
+  { id: "hospedagem", nome: "🏨 Hospedagem",        cor: "#555b61", desc: "Estadia equipe externa" },
+  { id: "diaria_extra", nome: "💵 Diária extra",    cor: "#ce2b37", desc: "Pagamento avulso fora da folha" },
+  { id: "manutencao_avulsa", nome: "🔧 Manutenção avulsa", cor: "#555b61", desc: "Conserto pontual" },
+  { id: "taxas",    nome: "📋 Taxas / impostos",    cor: "#009246", desc: "Taxas, alvarás, ART" },
+  { id: "outros",   nome: "💸 Outros",              cor: "#6c7278", desc: "Outras despesas avulsas" },
 ];
 
 
@@ -607,7 +613,7 @@ export function TelaSolicitarMov({ obras, trabalhadores, usuario, onBack, onSoli
               </select>
 
               <label style={labelS}>Tipo de movimentação</label>
-              {/* Selecionado: T.contorno + T.infoFundo + T.titulo; não selecionado: T.borda + T.superficie + T.texto2 (era NAVY/#dde6f5 e #dde2ef/#fff/#666) */}
+              {/* Selecionado: T.contorno + T.infoFundo + T.titulo; não selecionado: T.borda + T.superficie + T.texto2 (era NAVY/#e2e2de e #e2e2de/#fff/#666) */}
               <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
                 {[
                   { v: "hoje", l: "Apenas hoje", icon: "📅" },
@@ -624,7 +630,7 @@ export function TelaSolicitarMov({ obras, trabalhadores, usuario, onBack, onSoli
               <textarea value={motivo} onChange={e => setMotivo(e.target.value)} rows={3} placeholder="Ex: precisamos de pedreiro extra para concretagem..." style={{ ...inputS, resize: "none", marginBottom: 0 }} />
             </div>
 
-            <Btn label="📤 ENVIAR SOLICITAÇÃO" color={ORANGE} onClick={enviar} />
+            <Btn label="ENVIAR SOLICITAÇÃO" color={ORANGE} onClick={enviar} />
           </>
         )}
       </div>
@@ -653,9 +659,7 @@ export function TelaMovEquipDetalhe({ mov, obras, equips, ferramentas, usuario, 
 
   const prazoInfo = (() => {
     if (!mov.prazo || mov.tipo !== "emprestimo" || mov.status !== "Aprovado") return null;
-    const hoje = new Date();
-    const prazo = new Date(mov.prazo);
-    const dias = Math.ceil((prazo - hoje) / (1000 * 60 * 60 * 24));
+    const dias = diasAte(mov.prazo);
     if (dias < 0) return { atrasado: true, dias: Math.abs(dias) };
     if (dias <= 2) return { vencendo: true, dias };
     return { dias };
@@ -674,7 +678,7 @@ export function TelaMovEquipDetalhe({ mov, obras, equips, ferramentas, usuario, 
               <div style={{ fontSize: 11, opacity: 0.85, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>
                 {mov.tipoItem === "equipamento" ? "EQUIPAMENTO" : "FERRAMENTA"}
               </div>
-              <div style={{ fontSize: 18, fontWeight: 900, marginTop: 2 }}>{mov.itemNome}</div>
+              <div style={{ fontSize: 18, fontWeight: 800, marginTop: 2 }}>{mov.itemNome}</div>
               {mov.itemCodigo && <div style={{ fontSize: 11, opacity: 0.85 }}>{mov.itemCodigo}</div>}
             </div>
             <div style={{ background: "rgba(255,255,255,0.25)", padding: "4px 10px", borderRadius: 10, fontSize: 11, fontWeight: 800 }}>{statusLabel}</div>
@@ -689,7 +693,7 @@ export function TelaMovEquipDetalhe({ mov, obras, equips, ferramentas, usuario, 
           </div>
           {mov.prazo && mov.tipo === "emprestimo" && (
             <div style={{ fontSize: 12, color: T.texto2, marginTop: 4 }}>
-              📅 Prazo de devolução: <b style={{ color: T.titulo }}>{new Date(mov.prazo).toLocaleDateString("pt-BR")}</b>
+              📅 Prazo de devolução: <b style={{ color: T.titulo }}>{dataBr(mov.prazo)}</b>
               {prazoInfo?.atrasado && <span style={{ color: RED, fontWeight: 700 }}> • ⚠️ Atrasado {prazoInfo.dias} dias</span>}
               {prazoInfo?.vencendo && <span style={{ color: ORANGE, fontWeight: 700 }}> • ⏱️ Vence em {prazoInfo.dias} dia(s)</span>}
             </div>
@@ -723,7 +727,7 @@ export function TelaMovEquipDetalhe({ mov, obras, equips, ferramentas, usuario, 
             </div>
             <div style={{ textAlign: "right" }}>
               <div style={{ fontSize: 9, color: T.texto2, fontWeight: 700, textTransform: "uppercase" }}>📅 Data</div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: T.titulo }}>{mov.dataSolicitacao || "—"}</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: T.titulo }}>{mov.dataSolicitacao || mov.data || "—"}</div>
             </div>
           </div>
           {mov.motivo && (
@@ -832,8 +836,7 @@ export function TelaMovEquip({ obras, equips, ferramentas, movEquip, usuario, on
   const checaPrazo = (m) => {
     if (m.tipo !== "emprestimo" || !m.prazo || m.status !== "Aprovado") return null;
     try {
-      const fim = new Date(m.prazo);
-      const dias = Math.ceil((fim - new Date()) / (1000 * 60 * 60 * 24));
+      const dias = diasAte(m.prazo);
       if (dias < 0) return { atrasado: true, dias: Math.abs(dias) };
       if (dias <= 2) return { vencendo: true, dias };
       return { ok: true, dias };
@@ -844,21 +847,25 @@ export function TelaMovEquip({ obras, equips, ferramentas, movEquip, usuario, on
     <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
       <KMHeader title="Mov. Equipamentos" sub="Empréstimos e transferências" onBack={onBack} />
 
-      <div style={{ display: "flex", gap: 6, padding: "10px 12px 0", background: T.superficie }}>
-        <div style={{ flex: 1, background: T.avisoFundo, border: `1px solid ${ORANGE}33`, borderRadius: 8, padding: 8, textAlign: "center" }}>
-          <div style={{ fontSize: 18, fontWeight: 800, color: ORANGE }}>{aguardando}</div>
-          <div style={{ fontSize: 9, color: T.texto2 }}>Aguardando</div>
-        </div>
-        <div style={{ flex: 1, background: T.sucessoFundo, border: `1px solid ${GREEN}33`, borderRadius: 8, padding: 8, textAlign: "center" }}>
-          <div style={{ fontSize: 18, fontWeight: 800, color: GREEN }}>{aprovadas}</div>
-          <div style={{ fontSize: 9, color: T.texto2 }}>Em uso</div>
-        </div>
+      <div style={{ display: "flex", gap: 24, padding: "14px 16px 12px", background: T.superficie }}>
+        {[
+          { r: "Aguardando", v: aguardando, c: aguardando > 0 ? T.avisoTexto : null },
+          { r: "Em uso", v: aprovadas, c: null },
+        ].map(k => (
+          <div key={k.r}>
+            <div style={{ fontFamily: DISPLAY_FONT, fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: T.titulo, lineHeight: 1.05, fontVariantNumeric: "tabular-nums" }}>{k.v}</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: T.texto2, fontWeight: 600, marginTop: 3 }}>
+              {k.c && <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: k.c, flexShrink: 0 }} />}
+              {k.r}
+            </div>
+          </div>
+        ))}
       </div>
 
       <div style={{ display: "flex", background: T.superficie, borderBottom: `1px solid ${T.borda}`, paddingTop: 6 }}>
         {[
-          { v: "ativas", l: "🔄 Ativas" },
-          { v: "historico", l: "📜 Histórico" },
+          { v: "ativas", l: "Ativas" },
+          { v: "historico", l: "Histórico" },
         ].map(a => (
           <button key={a.v} onClick={() => setAba(a.v)} style={{
             flex: 1, padding: "10px 0", background: "none", border: "none",
@@ -874,7 +881,7 @@ export function TelaMovEquip({ obras, equips, ferramentas, movEquip, usuario, on
           {obras.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
         </select>
 
-        <Btn label="➕ Solicitar Movimentação" color={NAVY} onClick={() => setModal(true)} style={{ marginBottom: 12 }} />
+        <Btn label="+ Solicitar movimentação" color={ACAO} onClick={() => setModal(true)} style={{ marginBottom: 12 }} />
 
         {lista.length === 0 ? (
           <div style={{ background: T.superficie, borderRadius: 12, padding: 24, textAlign: "center", color: T.texto3 }}>
@@ -886,11 +893,11 @@ export function TelaMovEquip({ obras, equips, ferramentas, movEquip, usuario, on
             : m.status === "Aprovado" && prazoInfo?.atrasado ? RED
             : m.status === "Aprovado" && prazoInfo?.vencendo ? ORANGE
             : m.status === "Aprovado" ? GREEN
-            : m.status === "Devolvido" || m.status === "Concluído" ? "#888"
+            : m.status === "Devolvido" || m.status === "Concluído" ? "#767b81"
             : m.status === "Negado" ? RED
-            : "#888";
+            : "#767b81";
           return (
-            <div key={m.id} onClick={() => onVerDetalhe && onVerDetalhe(m)} style={{ background: T.superficie, borderRadius: 12, padding: "12px 14px", marginBottom: 8, boxShadow: T.sombra, borderLeft: `4px solid ${cor}`, cursor: "pointer" }}>
+            <div key={m.id} onClick={() => onVerDetalhe && onVerDetalhe(m)} style={{ background: T.superficie, borderRadius: 12, padding: "12px 14px", marginBottom: 8, boxShadow: T.sombra, border: `1px solid ${T.borda}`, borderLeft: `3px solid ${cor}`, cursor: "pointer" }}>
               <div style={{ display: "flex", alignItems: "flex-start", marginBottom: 6 }}>
                 <div style={{ fontSize: 24, marginRight: 10 }}>{m.tipoItem === "equipamento" ? "⚙️" : "🔨"}</div>
                 <div style={{ flex: 1 }}>
@@ -899,38 +906,39 @@ export function TelaMovEquip({ obras, equips, ferramentas, movEquip, usuario, on
                     {m.itemCodigo && <span style={{ fontSize: 10, color: T.texto2, marginLeft: 6 }}>{m.itemCodigo}</span>}
                   </div>
                   <div style={{ fontSize: 11, color: T.texto2, marginTop: 2 }}>
-                    📤 {m.obraOrigemNome} <span style={{ color: T.titulo }}>→</span> 📥 {m.obraDestinoNome}
+                    {m.obraOrigemNome} <span style={{ color: T.texto3 }}>→</span> {m.obraDestinoNome}
                   </div>
                   <div style={{ fontSize: 10, color: T.texto2, marginTop: 2 }}>
-                    {m.tipo === "emprestimo" ? "🔁 Empréstimo" : "↪️ Transferência"}
-                    {m.prazo && m.tipo === "emprestimo" && <span> • Prazo: {new Date(m.prazo).toLocaleDateString("pt-BR")}</span>}
+                    {m.tipo === "emprestimo" ? "Empréstimo" : "Transferência"}
+                    {m.prazo && m.tipo === "emprestimo" && <span> • Prazo: {dataBr(m.prazo)}</span>}
                     <span> • {m.solicitante}</span>
                   </div>
                   {m.motivo && <div style={{ fontSize: 11, color: T.texto2, fontStyle: "italic", marginTop: 4 }}>"{m.motivo}"</div>}
                   {prazoInfo?.atrasado && (
-                    <div style={{ fontSize: 11, color: RED, fontWeight: 700, marginTop: 4 }}>⚠️ Atrasado há {prazoInfo.dias} dia(s)</div>
+                    <div style={{ fontSize: 11, color: T.erroTexto, fontWeight: 700, marginTop: 4 }}>Atrasado há {prazoInfo.dias} {prazoInfo.dias === 1 ? "dia" : "dias"}</div>
                   )}
                   {prazoInfo?.vencendo && (
-                    <div style={{ fontSize: 11, color: ORANGE, fontWeight: 700, marginTop: 4 }}>⏱️ Vence em {prazoInfo.dias} dia(s)</div>
+                    <div style={{ fontSize: 11, color: T.avisoTexto, fontWeight: 700, marginTop: 4 }}>Vence em {prazoInfo.dias} {prazoInfo.dias === 1 ? "dia" : "dias"}</div>
                   )}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <Badge label={m.status} color={cor} small />
-                  <span style={{ color: T.desabilitado, fontSize: 16 }}>›</span>
+                  <span style={{ color: T.texto3, fontSize: 16 }}>›</span>
                 </div>
               </div>
 
               {m.status === "Aguardando" && usuario?.perfil === "gestor" && (
                 <div style={{ display: "flex", gap: 6, marginTop: 8 }} onClick={e => e.stopPropagation()}>
-                  <button onClick={() => onAprovar(m.id)} style={{ flex: 1, background: GREEN, color: "#fff", border: "none", borderRadius: 8, padding: 8, fontWeight: 700, cursor: "pointer", fontSize: 12 }}>✓ Aprovar</button>
-                  <button onClick={() => { confirmar("Negar esta movimentação?", () => { onNegar(m.id); }); }} style={{ flex: 1, background: RED, color: "#fff", border: "none", borderRadius: 8, padding: 8, fontWeight: 700, cursor: "pointer", fontSize: 12 }}>✕ Negar</button>
+                  <button onClick={() => onAprovar(m.id)} style={{ flex: 1, background: T.acento, color: "#fff", border: "none", borderRadius: 8, padding: 8, fontWeight: 700, cursor: "pointer", fontSize: 12 }}>Aprovar</button>
+                  <button onClick={() => { confirmar("Negar esta movimentação?", () => { onNegar(m.id); }); }} style={{ flex: 1, background: "transparent", color: T.erroTexto, border: `1px solid ${T.erroTexto}`, borderRadius: 8, padding: 8, fontWeight: 600, cursor: "pointer", fontSize: 12, fontFamily: "inherit" }}>Negar</button>
                 </div>
               )}
-              {m.status === "Aprovado" && m.tipo === "emprestimo" && (
-                <button onClick={(e) => { e.stopPropagation(); confirmar(`Marcar "${m.itemNome}" como devolvido a ${m.obraOrigemNome}?`, () => { onDevolver(m.id); }); }} style={{ width: "100%", marginTop: 8, background: BLUE, color: "#fff", border: "none", borderRadius: 8, padding: 8, fontWeight: 700, cursor: "pointer", fontSize: 12 }}>↩️ Marcar como Devolvido</button>
+              {/* Encerrar é do gestor, como no detalhe: na nuvem o encarregado não pode, e o botão só fingia que deu certo */}
+              {m.status === "Aprovado" && m.tipo === "emprestimo" && usuario?.perfil === "gestor" && (
+                <button onClick={(e) => { e.stopPropagation(); confirmar(`Marcar "${m.itemNome}" como devolvido a ${m.obraOrigemNome}?`, () => { onDevolver(m.id); }); }} style={{ width: "100%", marginTop: 10, background: "transparent", color: T.acento, border: `1px solid ${T.acentoBorda}`, borderRadius: 8, padding: "8px 10px", fontWeight: 700, cursor: "pointer", fontSize: 12 }}>Marcar como devolvido</button>
               )}
-              {m.status === "Aprovado" && m.tipo === "transferencia" && (
-                <button onClick={(e) => { e.stopPropagation(); confirmar("Concluir transferência?", () => { onDevolver(m.id, true); }); }} style={{ width: "100%", marginTop: 8, background: GREEN, color: "#fff", border: "none", borderRadius: 8, padding: 8, fontWeight: 700, cursor: "pointer", fontSize: 12 }}>✓ Confirmar Recebimento</button>
+              {m.status === "Aprovado" && m.tipo === "transferencia" && usuario?.perfil === "gestor" && (
+                <button onClick={(e) => { e.stopPropagation(); confirmar("Concluir transferência?", () => { onDevolver(m.id, true); }); }} style={{ width: "100%", marginTop: 10, background: "transparent", color: T.acento, border: `1px solid ${T.acentoBorda}`, borderRadius: 8, padding: "8px 10px", fontWeight: 700, cursor: "pointer", fontSize: 12 }}>Confirmar recebimento</button>
               )}
             </div>
           );
@@ -960,7 +968,7 @@ export function TelaMovEquip({ obras, equips, ferramentas, movEquip, usuario, on
 
         {itemEscolhido && obraOrigem && (
           <div style={{ background: T.infoFundo, borderRadius: 8, padding: 10, fontSize: 11, color: T.titulo, marginBottom: 10 }}>
-            📍 Atualmente na obra: <b>{obraOrigem.nome}</b>
+            Atualmente na obra: <b>{obraOrigem.nome}</b>
           </div>
         )}
 
@@ -1004,7 +1012,7 @@ export function TelaMovEquip({ obras, equips, ferramentas, movEquip, usuario, on
           </div>
         )}
 
-        <Btn label="✓ SOLICITAR" color={GREEN} onClick={enviar} />
+        <Btn label="SOLICITAR" color={GREEN} onClick={enviar} />
       </Modal>
     </div>
   );
@@ -1033,7 +1041,7 @@ export function TelaMovPessoalDetalhe({ mov, obras, trabalhadores, onBack, onApr
             <div style={{ fontSize: 36, marginRight: 10 }}>👷</div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 11, opacity: 0.85, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700 }}>TRABALHADOR</div>
-              <div style={{ fontSize: 18, fontWeight: 900, marginTop: 2 }}>{mov.trabNome}</div>
+              <div style={{ fontSize: 18, fontWeight: 800, marginTop: 2 }}>{mov.trabNome}</div>
               {trab?.funcao && <div style={{ fontSize: 11, opacity: 0.85 }}>{trab.funcao}</div>}
             </div>
             <div style={{ background: "rgba(255,255,255,0.25)", padding: "4px 10px", borderRadius: 10, fontSize: 11, fontWeight: 800 }}>{statusLabel}</div>
@@ -1094,7 +1102,7 @@ export function TelaMovPessoalDetalhe({ mov, obras, trabalhadores, onBack, onApr
           <div style={{ background: T.superficie, borderRadius: 12, padding: 14, marginBottom: 10, boxShadow: T.sombra, borderLeft: `4px solid ${T.contorno}` }}>
             <div style={{ fontSize: 11, color: T.texto2, textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700, marginBottom: 6 }}>👤 Sobre o trabalhador</div>
             {trab.funcao && <div style={{ fontSize: 11, color: T.texto2 }}>Função: <b style={{ color: T.titulo }}>{trab.funcao}</b></div>}
-            {trab.diaria && <div style={{ fontSize: 11, color: T.texto2 }}>Diária: <b style={{ color: GREEN }}>R$ {parseFloat(trab.diaria).toFixed(2)}</b></div>}
+            {trab.diaria && <div style={{ fontSize: 11, color: T.texto2 }}>Diária: <b style={{ color: GREEN }}>R$ {(numeroBR(trab.diaria) || 0).toFixed(2)}</b></div>}
             {trab.tel && <div style={{ fontSize: 11, color: T.texto2 }}>📞 {trab.tel}</div>}
           </div>
         )}
@@ -1139,7 +1147,7 @@ export function TelaAprovarMov({ obras, trabalhadores, movimentacoes, onBack, on
           const oDestino = obras.find(o => mesmoId(o.id, m.obraDestino));
           const cor = m.status === "Aprovado" ? GREEN : m.status === "Negado" ? RED : ORANGE;
           return (
-            <div key={m.id} onClick={() => onVerDetalhe && onVerDetalhe(m)} style={{ background: T.superficie, borderRadius: 12, padding: 14, marginBottom: 8, boxShadow: T.sombra, borderLeft: `4px solid ${cor}`, cursor: "pointer" }}>
+            <div key={m.id} onClick={() => onVerDetalhe && onVerDetalhe(m)} style={{ background: T.superficie, borderRadius: 12, padding: 14, marginBottom: 8, boxShadow: T.sombra, border: `1px solid ${T.borda}`, borderLeft: `3px solid ${cor}`, cursor: "pointer" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 8 }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 700, color: T.titulo, fontSize: 14 }}>👷 {m.trabNome}</div>
@@ -1147,7 +1155,7 @@ export function TelaAprovarMov({ obras, trabalhadores, movimentacoes, onBack, on
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                   <Badge label={m.status} color={cor} small />
-                  <span style={{ color: T.desabilitado, fontSize: 16 }}>›</span>
+                  <span style={{ color: T.texto3, fontSize: 16 }}>›</span>
                 </div>
               </div>
 
@@ -1191,7 +1199,7 @@ export function TelaFerramentas({ obras, ferramentas, onBack, onAdd, onEditar, o
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
   const ICONS = ["🔨", "🪓", "⛏️", "🧰", "🪛", "🚿", "🛒", "🪣", "🧱", "📐", "🪜", "🔗"];
-  const SUGEST = ["Inchada", "Enxadão", "Carrinho de mão", "Pá", "Picareta", "Marreta", "Martelo", "Talhadeira", "Trena", "Nível", "Prumo", "Linha", "Colher de pedreiro", "Desempenadeira", "Régua"];
+  const SUGEST = ["Enxada", "Enxadão", "Carrinho de mão", "Pá", "Picareta", "Marreta", "Martelo", "Talhadeira", "Trena", "Nível", "Prumo", "Linha", "Colher de pedreiro", "Desempenadeira", "Régua"];
 
   const lista = filtroObra === "todas" ? ferramentas : ferramentas.filter(f => mesmoId(f.obraId, filtroObra));
 
@@ -1222,22 +1230,22 @@ export function TelaFerramentas({ obras, ferramentas, onBack, onAdd, onEditar, o
               <div style={{ fontSize: 28, marginRight: 12 }}>{f.icon}</div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 700, color: T.titulo, fontSize: 14 }}>{f.nome} <span style={{ background: T.infoFundo, color: T.titulo, padding: "1px 8px", borderRadius: 8, fontSize: 11, marginLeft: 4 }}>×{f.quantidade}</span></div>
-                <div style={{ fontSize: 11, color: T.texto2 }}>📍 {obra?.nome}</div>
+                <div style={{ fontSize: 11, color: T.texto2 }}>{obra?.nome}</div>
               </div>
-              <Badge label={f.estado} color={COR_ESTADO[f.estado] || "#888"} small />
-              <button onClick={() => abrirEdit(f)} style={{ background: "none", border: "none", color: BLUE, fontSize: 16, marginLeft: 8, cursor: "pointer" }}>✏️</button>
-              <button onClick={() => onRemover(f.id)} style={{ background: T.erroFundo, border: `2px solid ${RED}`, color: RED, fontSize: 16, marginLeft: 4, cursor: "pointer", padding: "6px 10px", borderRadius: 8, fontWeight: 800, touchAction: "manipulation", WebkitTapHighlightColor: "rgba(214,59,59,0.3)" }}>🗑️</button>
+              <Badge label={f.estado} color={COR_ESTADO[f.estado] || "#767b81"} small />
+              <button onClick={() => abrirEdit(f)} className="km-botao-icone" title="Editar" style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0 }}><IconeLapis /></button>
+              <button onClick={() => { confirmar(`Remover ${f.nome}?`, () => { onRemover(f.id); }); }} className="km-botao-remover" title="Remover" style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
             </div>
           );
         })}
         {lista.length === 0 && <div style={{ textAlign: "center", color: T.texto3, padding: 20 }}>Nenhuma ferramenta cadastrada.</div>}
-        <Btn label="➕ Adicionar Ferramenta" color={NAVY} onClick={abrirNovo} style={{ marginTop: 8 }} />
+        <Btn label="+ Adicionar ferramenta" color={ACAO} onClick={abrirNovo} style={{ marginTop: 8 }} />
       </div>
       <KMFooter />
 
       <Modal show={modal} title={editandoId ? "Editar Ferramenta" : "Nova Ferramenta"} onClose={() => setModal(false)}>
         <label style={labelS}>Nome</label>
-        <input value={form.nome} onChange={e => set("nome", e.target.value)} list="sugest-ferr" placeholder="Ex: Inchada, Carrinho de mão..." style={inputS} />
+        <input value={form.nome} onChange={e => set("nome", e.target.value)} list="sugest-ferr" placeholder="Ex: Enxada, Carrinho de mão..." style={inputS} />
         <datalist id="sugest-ferr">{SUGEST.map(s => <option key={s} value={s} />)}</datalist>
 
         <label style={labelS}>Quantidade</label>
@@ -1297,14 +1305,13 @@ export function TelaManutencao({ obras, ativos, ferramentas, equips, manutencoes
   const hoje = new Date();
   const hojeMs = hoje.getTime();
   const checaStatus = (m) => {
-    if (m.realizada) return { txt: "Realizada", cor: GREEN, dias: 0, prio: 3 };
+    if (m.realizada) return { txt: "Realizada", cor: T.acento, dias: 0, prio: 3 };
     try {
-      const d = new Date(m.proxData);
-      const dias = Math.ceil((d - hoje) / (1000 * 60 * 60 * 24));
-      if (dias < 0) return { txt: `Atrasada ${Math.abs(dias)}d`, cor: RED, dias, prio: 0 };
-      if (dias <= 7) return { txt: `Em ${dias}d`, cor: ORANGE, dias, prio: 1 };
-      return { txt: `Em ${dias}d`, cor: BLUE, dias, prio: 2 };
-    } catch { return { txt: "—", cor: "#888", dias: 999, prio: 4 }; }
+      const dias = diasAte(m.proxData);
+      if (dias < 0) return { txt: `Atrasada há ${Math.abs(dias)} dias`, cor: T.erroTexto, dias, prio: 0 };
+      if (dias <= 7) return { txt: dias === 0 ? "Hoje" : `Em ${dias} dias`, cor: T.avisoTexto, dias, prio: 1 };
+      return { txt: `Em ${dias} dias`, cor: T.texto3, dias, prio: 2 };
+    } catch { return { txt: "—", cor: T.texto3, dias: 999, prio: 4 }; }
   };
 
   const lista = aba === "agenda" ? manutencoes.filter(m => !m.realizada) : manutencoes.filter(m => m.realizada);
@@ -1327,15 +1334,15 @@ export function TelaManutencao({ obras, ativos, ferramentas, equips, manutencoes
       <KMHeader title="Manutenções" sub="Preventiva e corretiva" onBack={onBack} />
       <div style={{ display: "flex", gap: 0, background: T.superficie, borderBottom: `1px solid ${T.borda}` }}>
         {[
-          { v: "agenda", l: "🗓️ Agenda", n: manutencoes.filter(m => !m.realizada).length },
-          { v: "historico", l: "✅ Histórico", n: manutencoes.filter(m => m.realizada).length },
+          { v: "agenda", l: "Agenda", n: manutencoes.filter(m => !m.realizada).length },
+          { v: "historico", l: "Histórico", n: manutencoes.filter(m => m.realizada).length },
         ].map(a => (
           <button key={a.v} onClick={() => setAba(a.v)} style={{
             flex: 1, padding: "12px 0", background: "none", border: "none",
             borderBottom: aba === a.v ? `3px solid ${T.contorno}` : "3px solid transparent",
             color: aba === a.v ? T.titulo : T.texto3, fontWeight: aba === a.v ? 800 : 600, fontSize: 13, cursor: "pointer"
           }}>
-            {a.l} <span style={{ background: aba === a.v ? NAVY : T.desabilitadoFundo, color: "#fff", borderRadius: 10, padding: "1px 7px", fontSize: 10, marginLeft: 4 }}>{a.n}</span>
+            {a.l} <span style={{ background: T.superficie2, border: `1px solid ${T.borda}`, color: aba === a.v ? T.titulo : T.texto3, borderRadius: 999, padding: "1px 8px", fontSize: 10.5, fontWeight: 700, marginLeft: 6 }}>{a.n}</span>
           </button>
         ))}
       </div>
@@ -1343,53 +1350,54 @@ export function TelaManutencao({ obras, ativos, ferramentas, equips, manutencoes
         {aba === "agenda" && (
           <>
             {(atrasadas > 0 || urgentes > 0) && (
-              <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-                {atrasadas > 0 && (
-                  <div style={{ flex: 1, background: RED, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-                    <div style={{ fontSize: 22, fontWeight: 900 }}>{atrasadas}</div>
-                    <div style={{ fontSize: 10 }}>Atrasadas</div>
+              <div style={{ display: "flex", gap: 10, marginBottom: 12 }}>
+                {[
+                  atrasadas > 0 && { r: "Atrasadas", v: atrasadas, c: T.erroTexto },
+                  urgentes > 0 && { r: "Esta semana", v: urgentes, c: T.avisoTexto },
+                ].filter(Boolean).map(k => (
+                  <div key={k.r} style={{ position: "relative", flex: "0 1 190px", background: T.superficie, border: `1px solid ${T.borda}`, borderRadius: 12, padding: "12px 16px", boxShadow: T.sombra, overflow: "hidden" }}>
+                    <span aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 3, background: k.c }} />
+                    <div style={{ fontFamily: DISPLAY_FONT, fontSize: 24, fontWeight: 800, letterSpacing: "-0.02em", color: T.titulo, lineHeight: 1.05, fontVariantNumeric: "tabular-nums" }}>{k.v}</div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: T.texto2, fontWeight: 600, marginTop: 4 }}>
+                      <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: k.c, flexShrink: 0 }} />
+                      {k.r}
+                    </div>
                   </div>
-                )}
-                {urgentes > 0 && (
-                  <div style={{ flex: 1, background: ORANGE, borderRadius: 10, padding: "10px 6px", textAlign: "center", color: "#fff" }}>
-                    <div style={{ fontSize: 22, fontWeight: 900 }}>{urgentes}</div>
-                    <div style={{ fontSize: 10 }}>Esta semana</div>
-                  </div>
-                )}
+                ))}
               </div>
             )}
-            <Btn label="➕ Agendar Manutenção" color={NAVY} onClick={() => setModal(true)} style={{ marginBottom: 14 }} />
+            <Btn label="+ Agendar manutenção" color={ACAO} onClick={() => setModal(true)} style={{ marginBottom: 14 }} />
           </>
         )}
 
         {ordenada.length === 0 && (
           <div style={{ background: T.superficie, borderRadius: 12, padding: 24, textAlign: "center", color: T.texto3 }}>
-            {aba === "agenda" ? "🎉 Nenhuma manutenção agendada." : "Nenhuma manutenção concluída ainda."}
+            {aba === "agenda" ? "Nenhuma manutenção agendada." : "Nenhuma manutenção concluída ainda."}
           </div>
         )}
 
         {ordenada.map(m => {
           const obra = obras.find(o => mesmoId(o.id, m.obraId));
           return (
-            <div key={m.id} style={{ background: T.superficie, borderRadius: 12, padding: "10px 14px", marginBottom: 8, boxShadow: T.sombra, borderLeft: `4px solid ${m._s.cor}` }}>
+            <div key={m.id} style={{ background: T.superficie, borderRadius: 12, padding: "12px 16px", marginBottom: 10, border: `1px solid ${T.borda}`, boxShadow: T.sombra, borderLeft: `3px solid ${m._s.cor}` }}>
               <div style={{ display: "flex", alignItems: "center", marginBottom: 6 }}>
                 <div style={{ fontSize: 24, marginRight: 10 }}>{getIconeItem(m.tipoItem)}</div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 700, color: T.titulo, fontSize: 13 }}>{getNomeItem(m)}</div>
                   <div style={{ fontSize: 11, color: T.texto2 }}>{m.tipo}</div>
-                  {obra && <div style={{ fontSize: 10, color: BLUE }}>📍 {obra.nome}</div>}
+                  {obra && <div style={{ fontSize: 10.5, color: T.texto3 }}>{obra.nome}</div>}
                 </div>
                 <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 11, color: m._s.cor, fontWeight: 800 }}>{m._s.txt}</div>
-                  <div style={{ fontSize: 10, color: T.texto2 }}>{m.realizada ? `✓ ${m.dataRealizada}` : new Date(m.proxData).toLocaleDateString("pt-BR")}</div>
+                  <div style={{ fontSize: 11.5, color: m._s.cor, fontWeight: 700 }}>{m._s.txt}</div>
+                  <div style={{ fontSize: 10, color: T.texto2 }}>{m.realizada ? `✓ ${m.dataRealizada}` : dataBr(m.proxData)}</div>
                 </div>
               </div>
               {m.observacao && <div style={{ fontSize: 11, color: T.texto2, fontStyle: "italic", marginBottom: 6, paddingLeft: 34 }}>"{m.observacao}"</div>}
 
               {!m.realizada && (
                 <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-                  <button onClick={() => marcarRealizada(m.id)} style={{ flex: 1, padding: 7, borderRadius: 8, border: "none", background: GREEN, color: "#fff", fontWeight: 700, cursor: "pointer", fontSize: 11 }}>✓ MARCAR REALIZADA</button>
-                  <button onClick={() => { confirmar("Remover esta manutenção?", () => { onRemover(m.id); }); }} style={{ padding: 7, borderRadius: 8, border: "none", background: T.erroFundo, color: RED, fontWeight: 700, cursor: "pointer", fontSize: 11, width: 50 }}>🗑️</button>
+                  <button onClick={() => marcarRealizada(m.id)} style={{ flex: 1, padding: "8px 10px", borderRadius: 8, border: `1px solid ${T.acentoBorda}`, background: "transparent", color: T.acento, fontWeight: 700, cursor: "pointer", fontSize: 12 }}>Marcar como realizada</button>
+                  <button title="Remover" className="km-botao-remover" onClick={() => { confirmar("Remover esta manutenção?", () => { onRemover(m.id); }); }} style={{ background: "transparent", border: `1px solid ${T.borda2}`, color: T.texto3, cursor: "pointer", padding: "6px 9px", borderRadius: 8, lineHeight: 0, touchAction: "manipulation" }}><IconeLixeira /></button>
                 </div>
               )}
             </div>
@@ -1429,7 +1437,7 @@ export function TelaManutencao({ obras, ativos, ferramentas, equips, manutencoes
         <label style={labelS}>Observação (opcional)</label>
         <input value={form.observacao} onChange={e => set("observacao", e.target.value)} placeholder="Ex: óleo 15W40, troca a cada 250h" style={inputS} />
 
-        <Btn label="✓ AGENDAR" color={GREEN} onClick={salvar} />
+        <Btn label="AGENDAR" color={GREEN} onClick={salvar} />
       </Modal>
     </div>
   );

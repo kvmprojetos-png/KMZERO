@@ -1,3 +1,5 @@
+import { numeroBR } from "./lib/folha.js";
+
 // Data LOCAL no formato "AAAA-MM-DD" (nunca usar toISOString() para chave de dia: é UTC e vira o dia seguinte após as 21h no Brasil)
 export const dataLocalIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const hojeStr = () => dataLocalIso(); // YYYY-MM-DD
@@ -10,6 +12,11 @@ export const ultimosDias = (n) => {
   }
   return arr;
 };
+
+/* ── PONTO ── */
+// Quem veio trabalhar no dia: meia diária conta como 1 pessoa nos indicadores e no RDO (na folha vale 0,5 dia).
+// Antes "Meia" não entrava em lugar nenhum: a pessoa sumia dos presentes e das faltas.
+export const veioTrabalhar = (status) => status === "Presente" || status === "Meia";
 
 /* ── ALIMENTAÇÃO ── */
 // Chaves gravadas na empresa (tela Sistema → Empresa) para cada tipo de refeição
@@ -93,4 +100,49 @@ export function feriadoEm(dataISO) {
   return _cacheFeriados[ano][dataISO] || null;
 }
 
+/* ── FOLHA ESTIMADA (card "Folha Total (mês)" do Indicadores) ── */
+
+// Dias úteis (seg–sex) do mês: sábado e domingo ficam fora, igual ao ciclo da folha
+// em presenca.jsx, que pula getDay() 0 e 6. Feriado não desconta: a folha paga.
+export function diasUteisDoMes(ano, mes) {
+  const ultimo = new Date(ano, mes + 1, 0).getDate();
+  let n = 0;
+  for (let d = 1; d <= ultimo; d++) {
+    const semana = new Date(ano, mes, d).getDay();
+    if (semana !== 0 && semana !== 6) n++;
+  }
+  return n;
+}
+
+/* Estimativa da folha do mês, por forma de cálculo do cadastro (equipe.jsx):
+     mensal_fixo -> salarioFixo (ou o salarioMensal dos cadastros antigos);
+     diaria      -> diária × dias úteis do mês;
+     hora/producao sem valor fechado na ficha -> NÃO entram na soma e voltam
+     contados em semValor, para o card dizer de quantas pessoas o número fala.
+   Antes a tela somava t.salario, campo que o cadastro nunca grava: o card
+   mostrava R$ 0,00 desde sempre. Estimativa bruta, antes de vales e HE. */
+export function folhaEstimadaMes(trabalhadores, diasUteis) {
+  let total = 0, comValor = 0, semValor = 0;
+  (trabalhadores || []).forEach(t => {
+    const fixo = numeroBR(t?.salarioFixo) || numeroBR(t?.salarioMensal) || 0;
+    const diaria = numeroBR(t?.diaria) || 0;
+    if (t?.formaCalculo === "mensal_fixo" && fixo > 0) { total += fixo; comValor++; }
+    else if (diaria > 0) { total += diaria * diasUteis; comValor++; }
+    else if (fixo > 0) { total += fixo; comValor++; }
+    else semValor++;
+  });
+  return { total, comValor, semValor };
+}
+
 /* ── STORAGE ── */
+
+/* Situação do equipamento a cada toque. Quem está "Quebrada" no cadastro passa também por "Quebrada" na volta: o toque
+   do fechamento do dia é gravado, e um toque por engano tirava o alerta da empresa inteira sem ter como desfazer. */
+export const proximaSituacaoEquip = (atual, noCadastro) => {
+  if (atual === "Quebrada") return "Disponível";
+  if (atual === "Em Uso") return noCadastro === "Quebrada" ? "Quebrada" : "Disponível";
+  return "Em Uso";
+};
+
+/* Nome para comparar e buscar. Cadastro antigo ou importado sem nome derrubava a tela inteira em nome.toLowerCase(). */
+export const nomeBusca = x => String(x?.nome || "").toLowerCase().trim();

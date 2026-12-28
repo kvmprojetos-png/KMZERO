@@ -81,7 +81,7 @@ test('upload validates real raster signature, canonical base64 and identifiers',
   for(const patch of bad) assert.equal(lerUploadFoto({...upload(),foto:{...upload().foto,...patch}}),null);
 });
 test('photo route rejects unsupported/anonymous requests before credentials',async()=>{
-  for(const [req,code] of [[request({method:'DELETE'}),405],[request({headers:{}}),401]]) {const res=response();await handler(req,res);assert.equal(res.statusCode,code);assert.equal(res.headers['Cache-Control'],CACHE_FOTOS);}
+  for(const [req,code] of [[request({method:'PUT'}),405],[request({headers:{}}),401],[request({method:'DELETE',headers:{}}),401]]) {const res=response();await handler(req,res);assert.equal(res.statusCode,code);assert.equal(res.headers['Cache-Control'],CACHE_FOTOS);}
 });
 test('invalid paths and part arrays never reach authentication',async()=>{
   for(const query of [{empresaId:'../b',fotoId:'foto-1'},{empresaId:'empresa-a',fotoId:['foto-1']},{empresaId:'empresa-a',fotoId:'foto-1',parte:['1']},{empresaId:'empresa-a',fotoId:'foto-1',parte:'10'}]) {const {admin,state}=fixture();const res=response();await tratarFoto(admin,request({query}),res);assert.equal(res.statusCode,400);assert.equal(state.auth.length,0);}

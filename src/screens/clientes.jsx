@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NAVY, GREEN, RED, LIGHT, labelS, inputS, selS, bigBtn, T } from "../theme.js";
-import { Btn, KMHeader, KMFooter, Modal, confirmar } from "../components/ui.jsx";
+import { Btn, KMHeader, KMFooter, Modal, confirmar, IconeLapis, IconeLixeira } from "../components/ui.jsx";
 
 export function TelaClientes({ clientes = [], onBack, onAdd, onEditar, onRemover }) {
   const [modal, setModal] = useState(false);
@@ -63,8 +63,8 @@ export function TelaClientes({ clientes = [], onBack, onAdd, onEditar, onRemover
                   )}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
-                  <button data-test={`edit-cliente-${cliente.id}`} onClick={() => abrirEdit(cliente)} style={{ background: "none", border: "none", color: T.titulo, fontSize: 14, cursor: "pointer" }}>✏️ Editar</button>
-                  <button data-test={`remove-cliente-${cliente.id}`} onClick={() => remover(cliente.id)} style={{ background: "none", border: "none", color: RED, fontSize: 14, cursor: "pointer" }}>🗑️ Remover</button>
+                  <button data-test={`edit-cliente-${cliente.id}`} onClick={() => abrirEdit(cliente)} style={{ background: "none", border: "none", color: T.titulo, fontSize: 14, cursor: "pointer" }}><IconeLapis tam={14} /> Editar</button>
+                  <button data-test={`remove-cliente-${cliente.id}`} onClick={() => remover(cliente.id)} style={{ background: "none", border: "none", color: RED, fontSize: 14, cursor: "pointer" }}><IconeLixeira tam={14} /> Remover</button>
                 </div>
               </div>
               {cliente.observacoes && <div style={{ marginTop: 10, fontSize: 12, color: T.texto2 }}>{cliente.observacoes}</div>}
@@ -97,7 +97,7 @@ export function TelaClientes({ clientes = [], onBack, onAdd, onEditar, onRemover
         <textarea value={form.observacoes} onChange={e => set("observacoes", e.target.value)} rows={3} placeholder="Contrato, condições, notas..." style={{ ...inputS, resize: "vertical", fontFamily: "inherit" }} />
 
         {editandoId && (
-          <button data-test="modal-delete-cliente" onClick={() => { confirmar("Excluir este cliente?", () => { onRemover(editandoId); setModal(false); }); }} style={{ width: "100%", padding: 10, background: T.erroFundo, color: RED, border: `1px solid ${RED}33`, borderRadius: 10, fontWeight: 700, cursor: "pointer", fontSize: 12, marginBottom: 8 }}>🗑️ Excluir Cliente</button>
+          <button data-test="modal-delete-cliente" onClick={() => { confirmar("Excluir este cliente?", () => { onRemover(editandoId); setModal(false); }); }} style={{ width: "100%", padding: 10, background: T.erroFundo, color: T.erroTexto, border: `1px solid ${T.erroBorda}`, borderRadius: 10, fontWeight: 700, cursor: "pointer", fontSize: 12, marginBottom: 8 }}><IconeLixeira tam={14} /> Excluir Cliente</button>
         )}
 
         <Btn data-test="modal-save-cliente" label={editandoId ? "Salvar" : "Adicionar"} color={GREEN} onClick={salvar} />

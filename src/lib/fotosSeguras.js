@@ -19,6 +19,14 @@ export async function enviarFotoPrivada(usuario, empresaId, foto) {
   return { fotoPath: dados.fotoPath, acessoFoto: "autenticado" };
 }
 
+// Apaga na nuvem (bytes e registro). 404 = já não existe: conta como apagada.
+export async function apagarFotoPrivada(usuario, empresaId, fotoId) {
+  const consulta = new URLSearchParams({ empresaId, fotoId: String(fotoId) });
+  try { await chamadaFoto(usuario, `/api/foto?${consulta}`, { method: "DELETE" }); }
+  catch (e) { if (e.status !== 404) throw e; }
+  return true;
+}
+
 function blobDataURL(blob) {
   return new Promise((resolve, reject) => {
     const leitor = new FileReader();

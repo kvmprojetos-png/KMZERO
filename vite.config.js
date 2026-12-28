@@ -39,7 +39,7 @@ export default defineConfig({
       // O registro fica em src/main.jsx (registerSW + controllerchange): o registerSW.js
       // injetado pelo plugin não recarregava a página quando o SW novo assumia.
       injectRegister: false,
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png'],
       manifest: {
         id: '/app/',
         start_url: '/app/',
@@ -47,8 +47,8 @@ export default defineConfig({
         name: 'KMZERO - Gestão de Obras',
         short_name: 'KMZERO',
         description: 'Sistema de gestão inteligente de obras - KM Consultoria',
-        theme_color: '#052f3d',
-        background_color: '#052f3d',
+        theme_color: '#1b1b1b',
+        background_color: '#121417',
         display: 'standalone',
         orientation: 'portrait',
         lang: 'pt-BR',
@@ -70,7 +70,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
         // A vitrine (/) e o que só ela usa (capturas da demo, og.png, termos) não entram no cache do app: sempre vêm da rede
-        globIgnores: ['index.html', 'capturas/**', 'og.png', 'termos.html', 'privacidade.html', 'projetos/rodoviaria-sooretama/**', 'projetos/residencia-rio-espera/**', 'projetos/casa-ana-paula/**'],
+        globIgnores: ['index.html', 'capturas/**', 'og.png', 'termos.html', 'privacidade.html', 'projetos/rodoviaria-sooretama/**', 'projetos/residencia-rio-espera/**'],
         maximumFileSizeToCacheInBytes: 5000000,
         // Só as navegações dentro de /app/ caem no app; a raiz (/) é a vitrine estática
         navigateFallback: '/app/index.html',

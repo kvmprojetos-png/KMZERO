@@ -1,15 +1,48 @@
-export const NAVY  = "#052f3d"; // deep teal
-export const NAVY2 = "#0b7285"; // accent teal
-export const GOLD  = "#ffb830"; // warm gold
-export const GREEN = "#25b579"; // fresh green
-export const RED   = "#ef476f"; // coral red
-export const ORANGE= "#ff9f1c"; // bright orange
-export const BLUE  = "#2094ff"; // vivid blue
-export const LIGHT = "#f7fbfc"; // very light background
+/* ═══════════════════════════════════════════════════════════════════════════
+   COR EM JS — KMZERO · Marineli Systems
+   Espelha as rampas de src/tema.css. Existe porque var() não funciona em
+   atributo SVG, no Recharts, nem quando a tela cola sufixo alfa (`${RED}33`)
+   ou faz parseInt do hex. Para estilo CSS comum, prefira os tokens T.*.
+
+   REGRA: verde = ação e positivo · vermelho = destrutivo e negativo ·
+   âmbar = pendência · neutro = todo o resto. Número que não pede atenção
+   é tinta neutra, não cor.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Rampas da marca */
+export const N = { 0:"#ffffff", 25:"#faf9f7", 50:"#f5f5f2", 100:"#ecebe7", 150:"#e2e2de",
+                   200:"#d6d6d1", 300:"#bcbcb6", 400:"#989da2", 500:"#767b81", 600:"#555b61",
+                   700:"#41464b", 800:"#2c3033", 900:"#1b1b1b", 950:"#121417" };
+export const V = { 50:"#e6f4ec", 100:"#c6e8d5", 200:"#92d4b0", 300:"#52bc89", 400:"#12a564",
+                   500:"#009246", 600:"#007a3a", 700:"#00602f", 800:"#0a4926", 900:"#0c3520" };
+export const R = { 50:"#fdebec", 100:"#f9ccd0", 200:"#f0a0a7", 300:"#e8616d", 400:"#da3f4c",
+                   500:"#ce2b37", 600:"#b3202c", 700:"#8d1922", 800:"#6b141b", 900:"#4a1014" };
+export const A = { 50:"#fdf4e3", 100:"#f9e4b8", 200:"#f2cd79", 300:"#eca400", 400:"#c98300",
+                   500:"#a96c00", 600:"#9a5b00", 700:"#7a4700" };
+
+/* Nomes herdados: as ~50 telas que já importam daqui continuam funcionando.
+   O valor é que mudou — cada um agora é um degrau nomeado das rampas acima. */
+export const NAVY  = N[900];  // grafite da marca — barras, menu, moldura
+export const NAVY2 = N[700];  // grafite claro — apoio
+export const GOLD  = V[500];  // verde Marineli — marca e preenchimento de ação
+export const GREEN = V[500];  // positivo
+export const RED   = R[500];  // negativo e destrutivo
+export const ORANGE= A[400];  // pendência e atenção
+export const BLUE  = N[600];  // informação neutra (a marca não tem azul)
+export const LIGHT = N[50];   // papel
+
+/* Versões de TEXTO sobre branco (contraste AA) — use estas em letra, não as de fill */
+export const ACAO = V[600];
+export const ERRO_TEXTO = R[600];
+export const ALERTA_TEXTO = A[600];
+
+/* Tinta: o padrão de qualquer número ou rótulo que não pede atenção */
+export const TINTA = N[900];
+export const TINTA2 = N[600];
 
 export const DEFAULT_FONT = "Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial";
-// Só para display (lockup KM|ZERO, títulos da vitrine/login); o corpo continua em Inter
-export const DISPLAY_FONT = "Barlow, Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial";
+// Montserrat é a fonte principal da marca (títulos e logotipo); o corpo continua em Inter
+export const DISPLAY_FONT = "Montserrat, Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial";
 
 /* Tokens que mudam entre tema claro e escuro (valores em src/tema.css).
    As constantes hex acima ficam fixas: várias telas colam sufixo alfa (`${RED}33`)
@@ -38,6 +71,8 @@ export const T = {
   sombra: "var(--km-sombra)",
   sombra2: "var(--km-sombra2)",
   acento: "var(--km-acento)",
+  acentoFundo: "var(--km-acento-fundo)",
+  acentoBorda: "var(--km-acento-borda)",
   barra: "var(--km-barra)",
   menuFundo: "var(--km-menu-fundo)",
   menuFundo2: "var(--km-menu-fundo2)",
@@ -66,12 +101,12 @@ export const T = {
 /* Paleta fixa do login e do splash: sempre escura, nos dois temas
    (a entrada é "engenharia à noite" mesmo no celular). */
 export const ESCURO = {
-  fundo: "#081a21",
+  fundo: "#121417",
   fundo2: NAVY,
   cartao: "rgba(255,255,255,0.05)",
   borda: "rgba(255,255,255,0.12)",
   texto: LIGHT,
-  texto2: "rgba(247,251,252,0.65)",
+  texto2: "rgba(245,245,242,0.65)",
 };
 
 export const labelS = { fontSize: 13, color: T.texto2, marginBottom: 6, display: "block", fontFamily: DEFAULT_FONT };

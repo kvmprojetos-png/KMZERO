@@ -22,8 +22,9 @@
     <meta name="twitter:description" content="Presença, fotos carimbadas, pedidos, RDO em PDF e folha de pagamento da obra em um lugar só. Funciona sem sinal." />
     <meta name="twitter:image" content="https://kmzero.vercel.app/og.png" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#081a21" />
+    <meta name="theme-color" content="#121417" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <script>
       // Quem já entrou no sistema vai direto para o app; ?site abre a vitrine mesmo logado
@@ -32,74 +33,74 @@
       try {
         if (localStorage.getItem("_kmzero_tema_site") === "claro") {
           document.documentElement.setAttribute("data-tema", "claro");
-          var mtc = document.querySelector('meta[name="theme-color"]'); if (mtc) mtc.content = "#f7fbfc";
+          var mtc = document.querySelector('meta[name="theme-color"]'); if (mtc) mtc.content = "#f5f5f2";
         }
       } catch (e) {}
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
       /* Tokens --km-*: espelho de src/tema.css (claro → escuro). Escuro é o padrão da vitrine. */
       :root {
-        --km-fundo: #081a21;
-        --km-superficie: #0f242c;
-        --km-superficie2: #163039;
-        --km-superficie3: #1a3641;
+        --km-fundo: #121417;
+        --km-superficie: #1b1b1b;
+        --km-superficie2: #232528;
+        --km-superficie3: #2a2c2f;
         --km-borda: rgba(255,255,255,0.10);
         --km-borda2: rgba(255,255,255,0.22);
-        --km-contorno: #3fc1d6;
-        --km-titulo: #eaf3f5;
-        --km-texto: #d5e1e5;
-        --km-texto2: #9fb3bb;
-        --km-texto3: #7f939b;
-        --km-acento: #ffb830;
-        --km-barra: #052f3d;
-        --km-menu-fundo: #04161d;
+        --km-contorno: #00b159;
+        --km-titulo: #f5f5f2;
+        --km-texto: #e3e3df;
+        --km-texto2: #a8adb2;
+        --km-texto3: #8b9096;
+        --km-acento: #009246;
+        --km-barra: #1b1b1b;
+        --km-menu-fundo: #0e1012;
         --km-menu-fundo2: #071f28;
         --km-menu-borda: rgba(255,255,255,0.06);
         --km-menu-texto: rgba(255,255,255,0.86);
         --km-menu-texto2: rgba(255,255,255,0.62);
-        --km-menu-ativo: rgba(255,184,48,0.14);
+        --km-menu-ativo: rgba(0,146,70,0.14);
         --km-sombra: 0 2px 8px rgba(0,0,0,0.35);
         --km-sombra2: 0 20px 60px rgba(0,0,0,0.60);
-        --km-sucesso-fundo: rgba(37,181,121,0.14);
-        --km-sucesso-borda: rgba(37,181,121,0.38);
+        --km-sucesso-fundo: rgba(0,177,89,0.14);
+        --km-sucesso-borda: rgba(0,177,89,0.38);
         --km-sucesso-texto: #7fe0b6;
-        --km-aviso-fundo: rgba(255,184,48,0.14);
-        --km-aviso-borda: rgba(255,184,48,0.38);
+        --km-aviso-fundo: rgba(0,146,70,0.14);
+        --km-aviso-borda: rgba(0,146,70,0.38);
         --km-aviso-texto: #ffd27a;
         /* Cores fixas da marca (iguais nos dois temas) */
-        --navy: #052f3d; --navy2: #04161d; --teal: #0b7285; --ouro: #ffb830;
-        --verde: #25b579; --vermelho: #ef476f; --laranja: #ff9f1c; --azul: #2094ff; --claro: #f7fbfc;
+        --navy: #1b1b1b; --navy2: #0e1012; --teal: #007a3a; --ouro: #009246;
+        --verde: #00b159; --vermelho: #ce2b37; --laranja: #9a5b00; --azul: #555b61; --claro: #f5f5f2;
         --malha: rgba(255,255,255,0.035);
         --topo: 64px;
         color-scheme: dark;
       }
       [data-tema="claro"] {
-        --km-fundo: #f7fbfc;
+        --km-fundo: #f5f5f2;
         --km-superficie: #ffffff;
-        --km-superficie2: #eef4f6;
+        --km-superficie2: #eeeeea;
         --km-superficie3: #ffffff;
-        --km-borda: #e0e9ed;
-        --km-borda2: #c6d3d9;
-        --km-contorno: #052f3d;
-        --km-titulo: #052f3d;
-        --km-texto: #22343b;
-        --km-texto2: #5c6b73;
-        --km-texto3: #6f7d84;
-        --km-menu-fundo: #052f3d;
-        --km-menu-fundo2: #06384a;
+        --km-borda: #e2e2de;
+        --km-borda2: #c9c9c3;
+        --km-contorno: #1b1b1b;
+        --km-titulo: #1b1b1b;
+        --km-texto: #2b2f33;
+        --km-texto2: #555b61;
+        --km-texto3: #6c7278;
+        --km-menu-fundo: #1b1b1b;
+        --km-menu-fundo2: #26292c;
         --km-menu-borda: rgba(255,255,255,0.08);
         --km-sombra: 0 2px 8px rgba(0,0,0,0.06);
         --km-sombra2: 0 20px 60px rgba(0,0,0,0.30);
-        --km-sucesso-fundo: #f0fdf4;
+        --km-sucesso-fundo: #eaf7ef;
         --km-sucesso-borda: #bbf0d2;
-        --km-sucesso-texto: #14532d;
+        --km-sucesso-texto: #006b33;
         --km-aviso-fundo: #fef9e7;
         --km-aviso-borda: #f5dfa0;
         --km-aviso-texto: #8b6f00;
-        --malha: rgba(5,47,61,0.05);
+        --malha: rgba(27,27,27,0.05);
         color-scheme: light;
       }
 
@@ -112,7 +113,7 @@
         -webkit-font-smoothing: antialiased; overflow-x: hidden;
       }
       h1, h2, h3, h4, p, ul, figure { margin: 0; }
-      h1, h2, h3, .lockup { font-family: Barlow, Inter, sans-serif; }
+      h1, h2, h3, .lockup { font-family: Montserrat, Inter, sans-serif; }
       h1, h2, h3 { color: var(--km-titulo); letter-spacing: -.01em; }
       i, cite { font-style: normal; }
       svg { display: block; }
@@ -124,7 +125,18 @@
       .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
       /* Lockup KM|ZERO + tagline (mesmo desenho do LogoKM do app) */
-      .lockup { display: inline-flex; flex-direction: column; text-decoration: none; line-height: 1; padding: 10px 0; }
+      /* Faixa tricolor Marineli: elemento gráfico da marca, fio no topo da página */
+      .faixa-marineli { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 99; background: linear-gradient(90deg, #009246 0 33.33%, #ffffff 33.33% 66.66%, #ce2b37 66.66% 100%); }
+      .topo { top: 3px; }
+      /* Anel Marineli ao lado do lockup */
+      .lockup { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; line-height: 1; padding: 10px 0; }
+      .lockup .anel { width: 34px; height: 34px; flex-shrink: 0; }
+      .lockup .anel .m { stroke: var(--km-titulo); }
+      .lockup-txt { display: inline-flex; flex-direction: column; line-height: 1; }
+      /* Assinatura da casa no rodapé */
+      .assinatura-casa { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--km-texto3); }
+      .assinatura-casa svg { width: 18px; height: 18px; }
+      .assinatura-casa .m { stroke: var(--km-texto2); }
       .lockup b { font-weight: 800; font-size: 24px; letter-spacing: -.02em; color: var(--km-titulo); }
       .lockup b span { color: var(--ouro); }
       .lockup small { margin-top: 3px; font-family: Inter, sans-serif; font-size: 8px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--km-texto2); }
@@ -138,7 +150,7 @@
       }
       .btn:hover { transform: translateY(-1px); }
       .btn-ouro { background: var(--ouro); color: var(--navy); }
-      .btn-ouro:hover { background: #ffc24d; }
+      .btn-ouro:hover { background: #00b159; }
       .btn-contorno { border-color: var(--km-contorno); color: var(--km-contorno); background: transparent; }
       .btn-contorno:hover { background: rgba(63,193,214,.08); }
       .btn-p { min-height: 40px; padding: 9px 14px; font-size: 14px; }
@@ -156,7 +168,7 @@
       .entrar:hover { color: var(--km-titulo); }
       .zap-topo { display: none; }
       .zap-topo-ico { background: var(--ouro); color: var(--navy); border-color: var(--ouro); }
-      .zap-topo-ico:hover { background: #ffc24d; }
+      .zap-topo-ico:hover { background: #00b159; }
       #tema .lua { display: none; }
       [data-tema="claro"] #tema .lua { display: block; }
       [data-tema="claro"] #tema .sol { display: none; }
@@ -222,12 +234,12 @@
       .mk-item.ativo { background: var(--km-menu-ativo); box-shadow: inset 3px 0 0 var(--ouro); color: #fff; font-weight: 600; }
       .mk-item.ativo .ico { color: var(--ouro); opacity: 1; }
       .mk-pag { background: var(--km-superficie); display: flex; flex-direction: column; }
-      .mk-pag-barra { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 12px; background: var(--km-barra); color: #fff; font: 700 11px/1 Barlow, sans-serif; }
+      .mk-pag-barra { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 12px; background: var(--km-barra); color: #fff; font: 700 11px/1 Montserrat, sans-serif; }
       .mk-pag-barra small { font: 500 8px/1 Inter, sans-serif; color: rgba(255,255,255,.7); }
       .mk-pag-corpo { padding: 12px; display: grid; gap: 10px; }
       .mk-resumo { border: 1px solid var(--km-sucesso-borda); background: var(--km-sucesso-fundo); border-radius: 10px; padding: 8px 12px; }
       .mk-resumo small { display: block; font-size: 8px; font-weight: 600; color: var(--km-sucesso-texto); letter-spacing: .04em; text-transform: uppercase; }
-      .mk-resumo b { display: block; margin-top: 2px; font: 800 20px/1.1 Barlow, sans-serif; font-variant-numeric: tabular-nums; color: var(--km-sucesso-texto); }
+      .mk-resumo b { display: block; margin-top: 2px; font: 800 20px/1.1 Montserrat, sans-serif; font-variant-numeric: tabular-nums; color: var(--km-sucesso-texto); }
       .mk-tab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
       .mk-tab th { text-align: left; font-size: 8px; font-weight: 600; color: var(--km-texto3); letter-spacing: .04em; text-transform: uppercase; padding: 4px 6px; border-bottom: 1px solid var(--km-borda2); }
       .mk-tab td { padding: 6px; border-bottom: 1px solid var(--km-borda); font-size: 10px; }
@@ -238,36 +250,36 @@
 
       /* Celular 390×780 escalado (o app de campo é sempre claro) */
       .mk-cel-caixa { width: 195px; height: 390px; margin: 0 auto; }
-      .mk-cel { width: 390px; height: 780px; transform: scale(.5); transform-origin: 0 0; border-radius: 44px; background: #0b0f12; padding: 12px; box-shadow: var(--km-sombra2), 0 0 0 1px rgba(255,255,255,.12); color: #22343b; font-size: 15px; line-height: 1.35; }
-      .mk-cel-tela { position: relative; height: 100%; border-radius: 34px; overflow: hidden; background: #f7fbfc; display: flex; flex-direction: column; font-family: Inter, sans-serif; }
+      .mk-cel { width: 390px; height: 780px; transform: scale(.5); transform-origin: 0 0; border-radius: 44px; background: #0b0d0f; padding: 12px; box-shadow: var(--km-sombra2), 0 0 0 1px rgba(255,255,255,.12); color: #2b2f33; font-size: 15px; line-height: 1.35; }
+      .mk-cel-tela { position: relative; height: 100%; border-radius: 34px; overflow: hidden; background: #f5f5f2; display: flex; flex-direction: column; font-family: Inter, sans-serif; }
       .mk-cel-topo { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 24px 0; font-size: 12px; font-weight: 700; color: #fff; }
-      .mk-cel-topo i { display: block; width: 92px; height: 26px; border-radius: 16px; background: #0b0f12; margin: -10px auto 0; }
-      .mk-cel-cab { padding: 50px 20px 18px; background: linear-gradient(135deg, #052f3d 0%, #0b7285 100%); color: #fff; }
+      .mk-cel-topo i { display: block; width: 92px; height: 26px; border-radius: 16px; background: #0b0d0f; margin: -10px auto 0; }
+      .mk-cel-cab { padding: 50px 20px 18px; background: linear-gradient(135deg, #1b1b1b 0%, #007a3a 100%); color: #fff; }
       .mk-cel-cab .lockup b { color: #fff; font-size: 22px; }
       .mk-cel-cab .lockup small { color: rgba(255,255,255,.7); font-size: 7px; }
       .mk-obra { margin-top: 8px; display: flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(255,255,255,.85); }
       .mk-obra .ico { width: 14px; height: 14px; }
       .vivo { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-      .vivo::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 0 0 rgba(37,181,121,.6); }
+      .vivo::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 0 0 rgba(0,177,89,.6); }
       .mk-cel-corpo { flex: 1; padding: 14px 16px; display: grid; gap: 10px; align-content: start; }
-      .mk-card { background: #fff; border: 1px solid #e0e9ed; border-radius: 14px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
-      .mk-card h4 { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #5c6b73; letter-spacing: .02em; }
-      .mk-card h4 .ico { width: 15px; height: 15px; color: #0b7285; }
-      .mk-card h4 b { margin-left: auto; font: 800 20px/1 Barlow, sans-serif; font-variant-numeric: tabular-nums; color: #052f3d; }
+      .mk-card { background: #fff; border: 1px solid #e2e2de; border-radius: 14px; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+      .mk-card h4 { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #555b61; letter-spacing: .02em; }
+      .mk-card h4 .ico { width: 15px; height: 15px; color: #007a3a; }
+      .mk-card h4 b { margin-left: auto; font: 800 20px/1 Montserrat, sans-serif; font-variant-numeric: tabular-nums; color: #1b1b1b; }
       .mk-chips { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 5px; }
-      .mk-chips span { font-size: 10px; font-weight: 600; color: #14532d; background: #f0fdf4; border: 1px solid #bbf0d2; border-radius: 99px; padding: 2px 8px; }
+      .mk-chips span { font-size: 10px; font-weight: 600; color: #006b33; background: #eaf7ef; border: 1px solid #bbf0d2; border-radius: 99px; padding: 2px 8px; }
       .mk-chips span.falta { color: #8b6f00; background: #fef9e7; border-color: #f5dfa0; }
       .mk-fotos { margin-top: 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-      .mk-fotos i { position: relative; display: block; height: 58px; border-radius: 8px; overflow: hidden; background: linear-gradient(160deg, #0b7285, #052f3d); }
-      .mk-fotos i:nth-child(2) { background: linear-gradient(160deg, #3fc1d6, #0b7285); }
-      .mk-fotos i:nth-child(3) { background: linear-gradient(200deg, #ffb830 -40%, #0b7285 60%); }
-      .mk-fotos i::after { content: attr(data-h); position: absolute; left: 4px; bottom: 3px; font-size: 7px; font-weight: 700; color: #fff; background: rgba(5,47,61,.75); padding: 1px 4px; border-radius: 3px; }
+      .mk-fotos i { position: relative; display: block; height: 58px; border-radius: 8px; overflow: hidden; background: linear-gradient(160deg, #007a3a, #1b1b1b); }
+      .mk-fotos i:nth-child(2) { background: linear-gradient(160deg, #00b159, #007a3a); }
+      .mk-fotos i:nth-child(3) { background: linear-gradient(200deg, #009246 -40%, #007a3a 60%); }
+      .mk-fotos i::after { content: attr(data-h); position: absolute; left: 4px; bottom: 3px; font-size: 7px; font-weight: 700; color: #fff; background: rgba(27,27,27,.75); padding: 1px 4px; border-radius: 3px; }
       .mk-tag { display: inline-block; margin-top: 8px; font-size: 10px; font-weight: 700; color: #7a4a00; background: rgba(255,159,28,.16); border: 1px solid rgba(255,159,28,.5); border-radius: 99px; padding: 3px 9px; }
-      .mk-pedido { margin-top: 6px; font-size: 13px; font-weight: 600; color: #052f3d; }
-      .mk-cel-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 12px; background: var(--ouro); color: #052f3d; font-size: 15px; font-weight: 700; }
-      .mk-abas { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #e0e9ed; background: #fff; padding: 10px 6px 18px; }
-      .mk-abas span { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9px; font-weight: 600; color: #6f7d84; }
-      .mk-abas span.ativa { color: #0b7285; }
+      .mk-pedido { margin-top: 6px; font-size: 13px; font-weight: 600; color: #1b1b1b; }
+      .mk-cel-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 12px; background: var(--ouro); color: #1b1b1b; font-size: 15px; font-weight: 700; }
+      .mk-abas { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #e2e2de; background: #fff; padding: 10px 6px 18px; }
+      .mk-abas span { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9px; font-weight: 600; color: #6c7278; }
+      .mk-abas span.ativa { color: #007a3a; }
       .mk-abas .ico { width: 18px; height: 18px; }
       @media (min-width: 960px) {
         .mk { min-height: 470px; }
@@ -312,7 +324,7 @@
       /* Como funciona (linha do tempo) */
       .passos { display: grid; gap: 16px; position: relative; }
       .passo { position: relative; padding-left: 56px; }
-      .passo .num { position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 12px; background: var(--km-superficie2); border: 1px solid var(--km-borda2); color: var(--ouro); display: flex; align-items: center; justify-content: center; font: 800 17px/1 Barlow, sans-serif; }
+      .passo .num { position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 12px; background: var(--km-superficie2); border: 1px solid var(--km-borda2); color: var(--ouro); display: flex; align-items: center; justify-content: center; font: 800 17px/1 Montserrat, sans-serif; }
       .passo::before { content: ""; position: absolute; left: 19px; top: 44px; bottom: -16px; border-left: 1px dashed var(--km-borda2); }
       .passo:last-child::before { display: none; }
       .passo h3 { font-size: 20px; font-weight: 700; padding-top: 8px; margin-bottom: 6px; }
@@ -391,7 +403,7 @@
       /* Quem faz */
       .quem { display: grid; gap: 24px; align-items: center; }
       @media (min-width: 720px) { .quem { grid-template-columns: 200px 1fr; gap: 40px; } }
-      .monograma { width: 160px; height: 160px; border-radius: 20px; background: linear-gradient(160deg, #052f3d, #0b7285); border: 1px solid var(--km-borda2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: Barlow, sans-serif; color: #fff; }
+      .monograma { width: 160px; height: 160px; border-radius: 20px; background: linear-gradient(160deg, #1b1b1b, #007a3a); border: 1px solid var(--km-borda2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: Montserrat, sans-serif; color: #fff; }
       .monograma b { font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
       .monograma b span { color: var(--ouro); }
       .monograma small { margin-top: 6px; font: 700 9px/1 Inter, sans-serif; letter-spacing: 3px; text-transform: uppercase; color: rgba(255,255,255,.7); }
@@ -464,7 +476,7 @@
       html.anim .mk-fotos i { animation: chegar .45s ease-out both; }
       html.anim .mk-fotos i:nth-child(2) { animation-delay: .35s; }
       html.anim .mk-fotos i:nth-child(3) { animation-delay: .7s; }
-      @keyframes pulsar { 0% { box-shadow: 0 0 0 0 rgba(37,181,121,.6); } 100% { box-shadow: 0 0 0 8px rgba(37,181,121,0); } }
+      @keyframes pulsar { 0% { box-shadow: 0 0 0 0 rgba(0,177,89,.6); } 100% { box-shadow: 0 0 0 8px rgba(0,177,89,0); } }
       @keyframes chegar { from { opacity: 0; transform: scale(.8); } to { opacity: 1; transform: none; } }
       @media (prefers-reduced-motion: reduce) {
         html { scroll-behavior: auto; }
@@ -474,6 +486,7 @@
     </style>
   </head>
   <body>
+    <div class="faixa-marineli" aria-hidden="true"></div>
     <!-- Ícones (traço 1.75, desenhos do Lucide, MIT) -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
       <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
@@ -510,7 +523,7 @@
 
     <header class="topo">
       <div class="wrap">
-        <a class="lockup" href="/" aria-label="KMZERO Obras, início"><b>KM<span>ZERO</span></b><small>Gestão de obras</small></a>
+        <a class="lockup" href="/" aria-label="KMZERO Obras, início"><svg class="anel" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="none" stroke="#009246" stroke-width="10" stroke-dasharray="130 184.16" transform="rotate(115 60 60)"/><circle cx="60" cy="60" r="50" fill="none" stroke="#ce2b37" stroke-width="10" stroke-dasharray="130 184.16" transform="rotate(295 60 60)"/><path class="m" d="M38 82 V40 L60 62 L82 40 V82" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lockup-txt"><b>KM<span>ZERO</span></b><small>Gestão de obras</small></span></a>
         <nav class="topo-nav" aria-label="Seções do site">
           <a href="#como-funciona">Como funciona</a>
           <a href="#o-que-faz">O que faz</a>
@@ -939,7 +952,7 @@
       <div class="wrap">
         <div class="rodape-cols">
           <div>
-            <a class="lockup" href="#inicio" aria-label="KMZERO Obras, voltar ao início"><b>KM<span>ZERO</span></b><small>Gestão de obras</small></a>
+            <a class="lockup" href="#inicio" aria-label="KMZERO Obras, voltar ao início"><svg class="anel" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="none" stroke="#009246" stroke-width="10" stroke-dasharray="130 184.16" transform="rotate(115 60 60)"/><circle cx="60" cy="60" r="50" fill="none" stroke="#ce2b37" stroke-width="10" stroke-dasharray="130 184.16" transform="rotate(295 60 60)"/><path class="m" d="M38 82 V40 L60 62 L82 40 V82" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lockup-txt"><b>KM<span>ZERO</span></b><small>Gestão de obras</small></span></a>
             <p class="tag">A obra inteira no seu celular. O escritório vê tudo na hora.</p>
             <p style="margin-top:8px">Feito em Alegre/ES</p>
             <p style="margin-top:12px"><a href="/projetos/rodoviaria-sooretama/">Projetos · Rodoviária de Sooretama em 3D</a><br><a href="/projetos/residencia-rio-espera/">Projetos · Residência em Rio Espera em 3D</a></p>
@@ -961,6 +974,7 @@
           <a href="/termos.html">Termos de uso</a>
           <a href="/privacidade.html">Política de privacidade</a>
           <a href="/app/">Entrar no sistema</a>
+          <span class="assinatura-casa" style="margin-left:auto"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="none" stroke="#009246" stroke-width="10" stroke-dasharray="130 184.16" transform="rotate(115 60 60)"/><circle cx="60" cy="60" r="50" fill="none" stroke="#ce2b37" stroke-width="10" stroke-dasharray="130 184.16" transform="rotate(295 60 60)"/><path class="m" d="M38 82 V40 L60 62 L82 40 V82" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>Desenvolvido por Marineli Systems</span>
         </div>
       </div>
     </footer>
@@ -977,7 +991,7 @@
         var btnTema = d.getElementById("tema");
         function aplicarTema(t) {
           if (t === "claro") h.setAttribute("data-tema", "claro"); else h.removeAttribute("data-tema");
-          var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "claro" ? "#f7fbfc" : "#081a21";
+          var m = d.querySelector('meta[name="theme-color"]'); if (m) m.content = t === "claro" ? "#f5f5f2" : "#121417";
           btnTema.setAttribute("aria-label", t === "claro" ? "Mudar para tema escuro" : "Mudar para tema claro");
         }
         aplicarTema(h.getAttribute("data-tema") === "claro" ? "claro" : "escuro");

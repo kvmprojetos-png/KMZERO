@@ -38,19 +38,6 @@
       ]
     },
     {
-      "source": "/projetos/casa-ana-paula(.*)",
-      "headers": [
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        },
-        {
-          "key": "Cache-Control",
-          "value": "no-cache"
-        }
-      ]
-    },
-    {
       "source": "/projetos/residencia-rio-espera(.*)",
       "headers": [
         {
@@ -122,10 +109,6 @@
       "destination": "/projetos/rodoviaria-sooretama/index.html"
     },
     {
-      "source": "/projetos/casa-ana-paula",
-      "destination": "/projetos/casa-ana-paula/index.html"
-    },
-    {
       "source": "/projetos/residencia-rio-espera",
       "destination": "/projetos/residencia-rio-espera/index.html"
     },
@@ -139,6 +122,10 @@
     }
   ],
   "crons": [
+    {
+      "path": "/api/cron-avisos?etapa=virada",
+      "schedule": "0 7 * * *"
+    },
     {
       "path": "/api/cron-avisos?etapa=fechamento",
       "schedule": "0 20 * * 1-5"
@@ -163,6 +150,9 @@
       "maxDuration": 60
     },
     "api/seguranca.js": {
+      "maxDuration": 300
+    },
+    "api/excluir-empresa.js": {
       "maxDuration": 300
     },
     "api/foto.js": {

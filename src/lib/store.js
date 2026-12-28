@@ -1,12 +1,15 @@
 import { getApp } from "firebase/app";
-import { getFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot, query, where, or, getCountFromServer, writeBatch } from "firebase/firestore";
+import { getFirestore, collection, doc, setDoc, updateDoc, getDoc, getDocsFromServer, deleteDoc, onSnapshot, query, where, or, getCountFromServer, writeBatch, runTransaction, deleteField } from "firebase/firestore";
 import { getStorage } from "firebase/storage";
 import { usuarioAtual } from "../firebase.js";
 import { normId, normalizarColecao } from "./ids.js";
-import { enviarFotoPrivada, carregarFotoPrivada } from "./fotosSeguras.js";
+import { voltarEmprestados } from "./transferencias.js";
+import { enviarFotoPrivada, carregarFotoPrivada, apagarFotoPrivada } from "./fotosSeguras.js";
 import { normalizarFotoLocalPrivada } from "./fotoCaminho.js";
 import { criarLeituraFotos, manterFotoNoAparelho } from "./fotosNuvemLeitura.js";
+import { criarRastreio } from "./espelhoNuvem.js";
 import { politicaColecao, temAreaDados, administraPessoas, variantesId, trabalhadorCampo, obraCampo, perfilCampo, filtrarCachePermitido } from "./permissoesDados.js";
+import { criarFotosEntreAbas } from "./fotosEntreAbas.js";
 
 let _empresaId = null;
 let _perfilDados = null;
@@ -66,6 +69,43 @@ export async function enviarFotoNuvem(f) {
     console.error("enviarFotoNuvem:", e.status || "falha-upload");
     return false;
   }
+}
+
+/* Foto já enviada sai da nuvem e, pelo listener, da galeria de todos os aparelhos. */
+export async function apagarFotoNuvem(fotoId) {
+  if (!cloudRefs() || !_empresaId) return { ok: false, erro: "Sem conexão com a nuvem." };
+  try { await apagarFotoPrivada(usuarioAtual(), _empresaId, fotoId); return { ok: true }; }
+  catch (e) { return { ok: false, erro: e?.message || "Não foi possível apagar a foto." }; }
+}
+
+/* Cópia privada da empresa no servidor (api/seguranca), relida e conferida lá. Só o dono.
+   Quem apaga em massa chama isto ANTES e só segue com ok: true. Devolve { ok, backup, erro } */
+export async function criarCopiaPrivada() {
+  const eu = usuarioAtual();
+  if (!cloudRefs() || !_empresaId || !eu?.getIdToken) return { ok: false, erro: "Sem conexão com a nuvem." };
+  try {
+    const token = await eu.getIdToken();
+    const r = await fetch("/api/seguranca", { method: "POST", cache: "no-store", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ empresaId: _empresaId, acao: "backup" }) });
+    const dados = await r.json().catch(() => ({}));
+    if (r.ok && dados.backup?.verificado === true) return { ok: true, backup: dados.backup };
+    return { ok: false, erro: dados.erro || "Não foi possível guardar a cópia de segurança." };
+  } catch { return { ok: false, erro: "Sem conexão com a nuvem." }; }
+}
+
+/* Exclusão definitiva da empresa pelo dono (api/excluir-empresa). Devolve { ok, erro } */
+export async function excluirEmpresaNuvem({ confirmacao, backupBaixado, simular = false }) {
+  const eu = usuarioAtual();
+  if (!cloudRefs() || !_empresaId || !eu?.getIdToken) return { ok: false, erro: "Entre com a internet ligada para excluir a empresa." };
+  try {
+    const token = await eu.getIdToken();
+    const r = await fetch("/api/excluir-empresa", { method: "POST", cache: "no-store", credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ empresaId: _empresaId, confirmacao, backupBaixado: backupBaixado === true, simular: simular === true }) });
+    const dados = await r.json().catch(() => ({}));
+    return r.ok ? { ok: true, ...dados } : { ok: false, erro: dados.erro || "Não foi possível excluir a empresa." };
+  } catch { return { ok: false, erro: "A conexão caiu e a exclusão pode ter começado. Com internet, repita para concluir." }; }
 }
 
 export function observarFotosNuvem(callback) {
@@ -189,12 +229,30 @@ export function mesclarRdosDaNuvem(loc, nuvem) {
   return [...normalizarColecao("rdos", novos), ...atualizados].sort((a, b) => (Number(b?.id) || 0) - (Number(a?.id) || 0));
 }
 
+/* O RDO como ele sobe: as fotos (base64) estouram o limite de 1 MB por documento e vão pela galeria; aqui vai só quantas são. Este
+   aparelho pode ter menos fotos do que a nuvem já contou (outro celular fechou o mesmo dia): vale o maior número */
+export function rdoParaNuvem({ fotos, ...resto }) {
+  return { ...resto, qtdFotosNaGaleria: Math.max(fotos?.length || 0, Number(resto.qtdFotosNaGaleria) || 0) };
+}
+/* RDO editado no lugar do que estava. A edição não mexe em foto: ficam as que ele tem agora, e não as de quando o formulário abriu */
+export const trocarRdoEditado = (lista, novo) => lista.map(x => (String(x?.id) !== String(novo.id) ? x : x.fotos ? { ...novo, fotos: x.fotos } : novo));
+
 /* JSON com chaves em ordem — o Firestore devolve os campos em ordem alfabética,
    então comparar JSON.stringify "cru" daria falso positivo de mudança. */
 export function jsonEstavel(v) {
   if (Array.isArray(v)) return "[" + v.map(jsonEstavel).join(",") + "]";
   if (v && typeof v === "object") return "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + jsonEstavel(v[k])).join(",") + "}";
   return JSON.stringify(v === undefined ? null : v);
+}
+/* O registro como ele conta para a nuvem: comparar isto diz se há o que mandar. A foto que só existe aqui não sobe, e na ficha e no
+   cupom o campo sem foto é null. Ter a foto, null e não ter o campo são a mesma coisa, como em mesclarAnexosLocais. Quando null
+   contava como diferença, quem tinha a foto mandava o registro de volta sem ninguém ter mexido nele, por cima do que outra aba ou
+   outro aparelho acabava de mudar. Já "" conta: diz que a foto foi tirada (despesa, logotipo) */
+const FOTO_OU_NULL = ["foto", "fotoCupom", "docCtps", "docCpf", "docComprov"];
+export function jsonParaNuvem(registro) {
+  const r = semDataUrl(registro);
+  if (r && typeof r === "object") FOTO_OU_NULL.forEach(campo => { if (r[campo] === null) delete r[campo]; });
+  return jsonEstavel(r);
 }
 
 export async function enviarDocNuvem(colecao, id, dados) {
@@ -211,6 +269,41 @@ export async function enviarDocNuvem(colecao, id, dados) {
     return true;
   } catch (e) {
     console.error("enviarDocNuvem", colecao, e);
+    // "unavailable" só vem quando ESTE aparelho não conseguiu guardar (banco local fora do ar): nada foi para a fila,
+    // e cabe a quem chamou tentar de novo. Sem internet não cai aqui: fica na fila. O resto é recusa da nuvem
+    return e?.code === "unavailable" ? null : false;
+  }
+}
+
+/* Ponto de quem mudou de obra no meio do dia: troca SÓ a obra. Regravar o ponto inteiro tirava a marca de "corrigido pelo
+   escritório", e o encarregado da obra nova conseguia trocar por Falta um dia que o escritório já tinha acertado.
+   updateDoc: ponto que não está na nuvem não é criado pela metade. */
+export async function mudarObraDoPontoNuvem(id, obraId) {
+  const fb = cloudRefs();
+  if (!fb || !_empresaId || !politicaColecao(_perfilDados, "presencas").escrita) return false;
+  try { await updateDoc(doc(fb.db, "empresas", _empresaId, "presencas", String(id)), { obraId }); return true; }
+  catch (e) { console.warn("mudarObraDoPontoNuvem", e?.code || e); return false; }
+}
+
+/* Volta de quem foi emprestado "apenas hoje": relê a ficha no servidor e grava só a obra. O espelho automático
+   mandaria a ficha inteira deste aparelho, que pode ter ficado para trás desde ontem: um ciclo já pago reabria e a
+   diária antiga voltava. Sem internet não faz nada; tenta de novo depois. */
+export async function devolverEmprestadoNuvem(id, hoje) {
+  const fb = cloudRefs();
+  if (!fb || !_empresaId || !politicaColecao(_perfilDados, "trabalhadores").escrita) return false;
+  const ref = doc(fb.db, "empresas", _empresaId, "trabalhadores", String(id));
+  try {
+    return await runTransaction(fb.db, async tx => {
+      const ficha = (await tx.get(ref)).data();
+      if (!ficha) return false;
+      const [volta] = voltarEmprestados([ficha], hoje);
+      if (volta === ficha) return false;
+      tx.update(ref, { obraId: volta.obraId ?? null, obraTemporaria: deleteField() });
+      tx.set(doc(fb.db, "empresas", _empresaId, "trabalhadoresCampo", String(id)), trabalhadorCampo(volta));
+      return true;
+    });
+  } catch (e) {
+    console.warn("devolverEmprestadoNuvem", e?.code || e);
     return false;
   }
 }
@@ -229,9 +322,44 @@ export async function removerDocNuvem(colecao, id) {
   catch (e) { console.error("removerDocNuvem", colecao, e); return false; }
 }
 
+/* Apaga da nuvem TODOS os documentos de uma coleção que este perfil lê e pode apagar. Lista direto
+   no servidor: sem internet falha antes de apagar qualquer coisa. Devolve { ok, apagados, erro }. */
+export async function apagarColecaoNuvem(colecao) {
+  const fb = cloudRefs();
+  if (!fb || !_empresaId) return { ok: false, apagados: 0, erro: "Sem conexão com a nuvem." };
+  const consulta = politicaColecao(_perfilDados, colecao).escrita ? consultaPermitida(fb, colecao) : null;
+  if (!consulta) return { ok: false, apagados: 0, erro: "Seu acesso não permite apagar estes dados." };
+  let apagados = 0;
+  try {
+    const { docs } = await getDocsFromServer(consulta);
+    for (let i = 0; i < docs.length; i += 100) {
+      const lote = writeBatch(fb.db);
+      docs.slice(i, i + 100).forEach(d => lote.delete(d.ref));
+      await lote.commit();
+      apagados = Math.min(docs.length, i + 100);
+    }
+    return { ok: true, apagados };
+  } catch (e) {
+    console.error("apagarColecaoNuvem", colecao, e);
+    return { ok: false, apagados, erro: mensagemNuvem(e, "Sem conexão com a nuvem. Tente de novo com internet.") };
+  }
+}
+
+/* A coleção inteira lida direto do servidor, sem o cache. Sem internet, lança. [] quando o perfil não lê a coleção. */
+export async function lerColecaoNoServidor(colecao) {
+  const fb = cloudRefs();
+  if (!fb || !_empresaId) throw new Error("Sem conexão com a nuvem. Tente de novo com internet.");
+  const consulta = consultaPermitida(fb, colecao);
+  if (!consulta) return [];
+  try { return (await getDocsFromServer(consulta)).docs.map(d => d.data()); }
+  catch (e) { throw new Error(mensagemNuvem(e, "Sem conexão com a nuvem. Tente de novo com internet.")); }
+}
+
 /* callback(docs, meta) — meta.fromCache = true quando a resposta veio do cache local
-   (sem internet), e não do servidor. Quem consome decide o que confiar. */
-export function observarColecaoNuvem(colecao, callback, onErro) {
+   (sem internet), e não do servidor. Quem consome decide o que confiar.
+   meta.ids / meta.pendentes: códigos dos documentos e dos que ainda não foram confirmados pelo servidor.
+   opcoes.metadados: avisa também quando só a confirmação muda. */
+export function observarColecaoNuvem(colecao, callback, onErro, opcoes = {}) {
   const fb = cloudRefs();
   if (!fb || !_empresaId) return () => {};
   try {
@@ -241,11 +369,27 @@ export function observarColecaoNuvem(colecao, callback, onErro) {
     if (!consulta) { callback([], { fromCache:true, hasPendingWrites:false }); return () => {}; }
     return onSnapshot(
       consulta,
-      { includeMetadataChanges: false },
-      snap => callback(snap.docs.map(d => d.data()), { fromCache: snap.metadata.fromCache, hasPendingWrites: snap.metadata.hasPendingWrites }),
+      { includeMetadataChanges: opcoes.metadados === true },
+      snap => callback(snap.docs.map(d => d.data()), { fromCache: snap.metadata.fromCache, hasPendingWrites: snap.metadata.hasPendingWrites,
+        ids: snap.docs.map(d => d.id), pendentes: snap.docs.filter(d => d.metadata.hasPendingWrites).map(d => d.id) }),
       e => { console.error("observarColecaoNuvem", colecao, e); if (onErro) onErro(e); }
     );
   } catch (e) { console.error(e); return () => {}; }
+}
+
+/* Para as coleções que só sobem por ação (presenças, pedidos, RDOs): callback(docs, sumiram), em que
+   sumiram são os códigos apagados na nuvem por outro aparelho (regras em espelhoNuvem.js).
+   guardarIds: lembra os códigos entre uma abertura e outra; sem ele, vale o cache do Firestore. */
+export function observarComRemocoes(colecao, callback, { guardarIds = true } = {}) {
+  const p = politicaColecao(_perfilDados, colecao);
+  // Mudou a obra do perfil, muda a lista: o que saiu do alcance não pode contar como apagado
+  const chave = p.colecao + (p.escopo ? `@${_perfilDados?.obraId}` : "");
+  const rastreio = criarRastreio(guardarIds ? lerIdsSync(chave) : []);
+  return observarColecaoNuvem(colecao, (docs, meta) => {
+    const { sumiram, mudou } = rastreio.receber(meta.ids || [], meta.pendentes || [], meta.fromCache);
+    if (guardarIds && mudou) salvarIdsSync(chave, rastreio.confirmados());
+    callback(docs, sumiram);
+  }, undefined, { metadados: true });
 }
 
 /* Aplica sobre o registro local o que está no perfil da nuvem (usuarios/{uid}) — a nuvem manda */
@@ -350,7 +494,7 @@ export async function carregarPerfilNuvem(firebaseUid) {
   if (!fb) return { ok: false, erro: "Firebase não inicializado." };
   try {
     const snap = await getDoc(doc(fb.db, "usuarios", firebaseUid));
-    return { ok: true, perfil: snap.exists() ? snap.data() : null };
+    return { ok: true, perfil: snap.exists() ? snap.data() : null, doServidor: !snap.metadata.fromCache };
   } catch (e) {
     console.error("carregarPerfilNuvem:", e);
     return { ok: false, codigo: e.code, erro: mensagemNuvem(e, "Não foi possível consultar seu perfil na nuvem. Verifique a conexão.") };
@@ -560,12 +704,18 @@ export function observarConvitesNuvem(callback, onErro) {
   }, e => { console.warn("observarConvitesNuvem:", e); onErro && onErro(e); });
 }
 
-/* Usuário da sessão (o que o app guarda e usa) a partir da conta Google + perfil da nuvem */
+/* Perfil da própria pessoa, ao vivo: callback(perfil | null, doServidor).
+   Sem sinal e sem o perfil no cache, o SDK entrega "não existe" na hora: é FALTA de resposta, não
+   acesso cortado. Por isso a origem vai junto, e quem corta o acesso só acredita no servidor
+   (acessoCortado, em saidaSegura.js). includeMetadataChanges: sem ele, a confirmação do servidor
+   que só muda a origem da resposta nunca chegaria. */
 export function observarMeuPerfil(callback, onErro) {
   const fb = cloudRefs(), uid = usuarioAtual()?.uid;
   if (!fb || !uid) return () => {};
-  return onSnapshot(doc(fb.db,'usuarios',uid), snap => callback(snap.exists() ? snap.data() : null), e => onErro?.(e));
+  return onSnapshot(doc(fb.db,'usuarios',uid), { includeMetadataChanges: true },
+    snap => callback(snap.exists() ? snap.data() : null, !snap.metadata.fromCache && !snap.metadata.hasPendingWrites), e => onErro?.(e));
 }
+/* Usuário da sessão (o que o app guarda e usa) a partir da conta Google + perfil da nuvem */
 export const montarUsuarioLogin = (userGoogle, perfil) => ({
   id: userGoogle.uid,
   firebaseUid: userGoogle.uid,
@@ -799,6 +949,15 @@ export function salvarIdsSync(colecao, ids) {
   try { localStorage.setItem(storePrefix() + "_syncIds_" + colecao, JSON.stringify(ids)); } catch {}
 }
 
+/* Recibo, cupom, ficha e logotipo com o app aberto em duas abas: uma não apaga a foto da outra (fotosEntreAbas.js) */
+const fotosEntreAbas = criarFotosEntreAbas({
+  prefixo: storePrefix,
+  permitido: (key, valor) => filtrarCachePermitido(_perfilDados, key, valor),
+  ativo: () => !_modoDemo && !_persistenciaSuspensa && !!_perfilDados,
+});
+export const ouvirFotosDasAbas = (setters, alvo) => fotosEntreAbas.ouvir(setters, alvo);
+export const nuvemTirouFotos = (...dados) => fotosEntreAbas.nuvemTirou(...dados);
+
 export const store = {
   async get(key) {
     try {
@@ -806,7 +965,9 @@ export const store = {
       if (v) {
         const valor = JSON.parse(v);
         if (_modoDemo || key === 'usuarioLogado' || key.startsWith('_')) return valor;
-        const trabalhadores = key === 'historico' ? (await this.get('trabalhadores') || []) : [];
+        // null = nenhuma equipe desceu para cá. Equipe de outra obra (o encarregado mudou) não é isso: o ponto dela sai
+        const temEquipe = key === 'historico' && ![null, '[]'].includes(localStorage.getItem(storePrefix() + 'trabalhadores'));
+        const trabalhadores = temEquipe ? await this.get('trabalhadores') : null;
         const permitido = filtrarCachePermitido(_perfilDados,key,valor,trabalhadores);
         return key === "fotosObras" && Array.isArray(permitido)
           ? permitido.map(f => normalizarFotoLocalPrivada(f, _empresaId)).filter(Boolean) : permitido;
@@ -827,7 +988,11 @@ export const store = {
         return meta;
       });
       const json = JSON.stringify(val);
-      localStorage.setItem(storePrefix() + key, json);
+      const comFotos = fotosEntreAbas.preparar(key, val, json);
+      if (comFotos?.jaGuardado) return;
+      try { localStorage.setItem(storePrefix() + key, comFotos ? comFotos.json : json); }
+      catch (e) { comFotos?.falhou(); throw e; }
+      comFotos?.gravou();
       if (_modoDemo && typeof window !== "undefined" && window.storage && window.storage.set) {
         try { await window.storage.set(key, json); } catch {}
       }

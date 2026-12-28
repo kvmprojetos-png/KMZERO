@@ -29,8 +29,10 @@ export function criarNavegacao({inicial='login',janela,raiz=()=>inicial}={}) {
     if(voltando){destinoPendente=destino;return;}
     if(iguais(getSnapshot(),destino))return;
     if(ENTRADA.has(getSnapshot().tela)||ENTRADA.has(tela)){reiniciar(tela,contexto);return;}
+    const outraTela=getSnapshot().tela!==tela;
     entradas=entradas.slice(0,posicao+1);entradas.push(destino);posicao++;
     gravar('pushState');emitir();
+    if(outraTela)janela?.scrollTo?.(0,0); // tela nova abre no começo, não no meio da rolagem da anterior
   };
   const receberVolta=event=>{
     const m=event.state?.[CHAVE];

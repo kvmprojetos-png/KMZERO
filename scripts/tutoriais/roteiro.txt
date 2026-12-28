@@ -1,0 +1,545 @@
+# ROTEIRO DOS TUTORIAIS DO KMZERO — um bloco por vídeo.
+# @id | tela do menu (ou campo/entrada) | título
+# = resumo de uma linha (aparece no tour)      - ponto do tour (até 3)
+# > narração || ações da cena, separadas por ;;   (alvos: b: botão, t: texto, c: cartão, s: seletor CSS)
+
+@apresentacao | gestor | Conheça o KMZERO
+= Como o sistema se organiza e como chegar a qualquer tela.
+- Oito áreas no menu lateral, cada uma com suas telas
+- Ctrl+K abre a busca: digite o nome e pule direto para a tela
+- Tema claro, escuro ou automático, no rodapé do menu
+> Este é o KMZERO, o sistema de gestão de obras que liga o canteiro ao escritório. || foco s:nav.km-menu
+> À esquerda fica o menu, com oito áreas: visão geral, obras, equipe, campo, suprimentos, equipamentos, financeiro e sistema. || clicar s:[data-foco="grupo:obras"] ;; clicar s:[data-foco="grupo:obras"]
+> Os números coloridos mostram o que pede atenção: alertas em vermelho e pendências para aprovar em verde. || foco s:[data-foco="item:alertas"] ;; foco s:[data-foco="grupo:suprimentos"]
+> Não sabe onde fica uma tela? Digite o nome na busca, no alto do menu, e vá direto para ela. || clicar s:.km-menu-busca input ;; digitar s:.km-menu-busca input => folha ;; foco s:#km-menu-resultados
+> No rodapé você escolhe o tema claro ou escuro. || apagar s:.km-menu-busca input ;; clicar s:.km-menu-tema button:nth-child(2) ;; clicar s:.km-menu-tema button:nth-child(1)
+> Nos próximos vídeos, cada tela é explicada uma por uma, com dados de uma construtora de exemplo. || solta
+
+@entrar | entrada | Como entrar no sistema
+= A entrada é pela conta Google. Não existe senha do KMZERO.
+- Gestor na primeira vez: entra com o Google e cria a empresa
+- Equipe: o gestor cadastra o Gmail e a pessoa já cai na empresa certa
+- A demonstração abre sem login
+> Para entrar no KMZERO você usa a sua conta Google. Não existe senha nova para decorar. || foco b:Entrar com o Google
+> Se é a sua primeira vez, entre com o Google e crie a sua empresa. Quem cria a empresa vira o dono, com acesso total. || foco t:Primeira vez?
+> Se você faz parte de uma equipe, o gestor cadastra antes o seu Gmail. Depois é só entrar com esse mesmo e-mail e você já cai na sua empresa. || foco t:Faz parte de uma equipe?
+> E, para conhecer sem compromisso, abra a demonstração: ela não pede login e usa só dados de exemplo. || foco t:Só quero ver como funciona
+
+@gestor | gestor | Painel
+= O dia da empresa inteira em uma tela.
+- Indicadores do topo levam direto para a tela de cada assunto
+- Pedidos aguardando podem ser aprovados ou negados ali mesmo
+- Últimos RDOs e fotos de cada obra no fim da página
+> O Painel é a primeira tela do gestor. Ele resume o dia de todas as obras. || menu gestor
+> No topo ficam as obras ativas, os trabalhadores, quem está presente hoje, os pedidos aguardando e as pendências. Toque em um número para abrir a tela dele. || foco b:Obras ativas ;; foco b:Pendências
+> Logo abaixo, os gráficos mostram as presenças por dia, os RDOs emitidos por semana e a situação dos pedidos de material. || foco c:Presenças por dia ;; foco c:RDOs emitidos ;; foco c:Pedidos de material
+> À direita estão os pedidos aguardando. Você aprova ou nega dali mesmo, sem trocar de tela. || foco c:Pedidos aguardando#1
+> Mais abaixo aparecem os últimos RDOs de cada obra e as fotos mais recentes do canteiro. || foco c:Últimos RDOs ;; rolar t:Últimas fotos
+
+@avisos | avisos | Avisos
+= Recados para a equipe e notificações automáticas do sistema.
+- Escreva para todos, para os encarregados, para uma obra ou uma pessoa
+- O sistema avisa sozinho sobre pedidos novos e pontos lançados
+- Cada aviso tem um botão que abre a tela do assunto
+> Em Avisos ficam os recados da empresa e as notificações automáticas do sistema. || menu avisos
+> Quando um encarregado pede material ou lança o ponto, o aviso aparece aqui, e o botão Abrir leva direto ao assunto. || foco c:Pedido de material ;; foco b:Abrir
+> Para mandar um recado, toque em Novo aviso. || clicar b:Novo aviso
+> Escolha para quem vai: todos, gestores, encarregados, uma obra ou uma pessoa só. Depois escreva o título e a mensagem. || foco t:Para quem ;; digitar s:input[placeholder^="Ex.: Reuni"] => Reunião amanhã às 7h no canteiro
+> No alto da tela você testa ou silencia o som dos avisos neste aparelho. || clicar b:Cancelar ;; foco c:Som com o app aberto
+
+@alertas | alertas | Alertas
+= O que o sistema percebeu e que precisa de atenção.
+- Três níveis: alta, média e baixa
+- Exame vencendo, falta repetida, pedido parado, etapa atrasada e mais
+- Toque no alerta para ir à tela que resolve
+> Os Alertas são problemas que o próprio sistema encontra, sem ninguém precisar lançar nada. || menu alertas
+> Eles vêm em três níveis: alta, média e baixa prioridade. Toque em um nível para ver só aqueles. || clicar t:ALTA
+> Aqui entram as faltas repetidas na semana, os exames médicos vencendo, os pedidos parados e as etapas com prazo perto do fim. || clicar b:Limpar filtro ;; rolar t:ASO de
+> Também aparecem equipamentos emprestados que não voltaram, manutenções próximas e obras sem equipe. || rolar t:sem equipe
+> Toque em um alerta e o sistema abre a tela certa para resolver. || topo ;; foco t:Toque pra resolver
+
+@dashboard | dashboard | Indicadores
+= Gráficos de presença, pedidos, equipe e folha.
+- Filtre por uma obra ou veja a empresa toda
+- Presentes, faltas e atestados dos últimos sete dias
+- Estimativa da folha do mês
+> Em Indicadores, os números da empresa viram gráficos. || menu dashboard
+> No alto, escolha uma obra ou deixe todas juntas. || escolher s:select => Residencial Vista Verde ;; escolher s:select => Todas as obras
+> O primeiro gráfico compara presentes, faltas e atestados dos últimos sete dias. || foco c:Últimos 7 dias
+> Em seguida vem a situação dos pedidos de material: aprovados, aguardando e negados. || foco c:no período
+> Mais abaixo estão a distribuição da equipe por cargo e a estimativa da folha do mês, antes de vales, faltas e horas extras. || rolar t:Distribuição por cargo ;; rolar t:Folha do mês
+
+@mensagens | mensagens | Mensagens
+= Conversa direta entre escritório e encarregados.
+- Fica registrada com data e hora
+- Separada do WhatsApp pessoal
+> Em Mensagens, o escritório conversa com os encarregados dentro do próprio sistema. || menu mensagens
+> Cada mensagem fica registrada com o nome, a data e a hora, separada do WhatsApp pessoal. || foco t:De: Carlos
+> Para escrever, toque em Nova mensagem, escolha a pessoa e digite o texto. || clicar b:NOVA MENSAGEM ;; escolher s:select => Carlos Andrade ;; digitar s:textarea => Concreto confirmado para amanhã às 7h.
+> Ao enviar, o encarregado recebe a mensagem no aplicativo dele. || foco b:Enviar
+
+@assistente | assistente | Assistente de obras
+= Inteligência artificial que resume a obra e sugere prioridades.
+- Três análises: resumo, prioridades e rascunho de relatório
+- Você vê os dados antes de autorizar o envio
+- Fica desligado na demonstração
+> O Assistente usa inteligência artificial para ajudar o gestor a entender cada obra. || menu assistente
+> Na sua empresa, você escolhe a obra e confere os dados que serão usados, como etapas do cronograma e pedidos aguardando. || foco t:Escolha uma obra
+> Depois pede uma de três análises: um resumo da obra, uma lista de prioridades ou o rascunho de um relatório. || solta
+> Nada é enviado sem a sua autorização, e folha, documentos, contatos e fotos ficam de fora. O texto é um rascunho: confira antes de usar. || solta
+> Aqui na demonstração ele fica desligado, porque os dados são de exemplo. || foco c:Entre na sua empresa
+
+@obras | obras | Obras
+= O cadastro de todas as obras e a ficha completa de cada uma.
+- Contrato, prazo, encarregado, equipe e avanço
+- Custo estimado do mês dentro da ficha
+- Nova obra pede endereço de entrega e localização
+> Em Obras ficam todos os seus canteiros: cliente, situação, encarregado, equipe, início e prazo. || menu obras ;; foco s:table
+> Os cartões mostram o avanço do cronograma, o número de pessoas e os pedidos de cada obra. || foco c:Cronograma: 35%
+> Toque em uma obra para abrir a ficha completa, com o contrato, o progresso e o custo estimado do mês. || clicar s:tbody tr ;; foco t:CUSTO ESTIMADO DO MÊS
+> Na mesma ficha estão a equipe da obra e os outros registros ligados a ela. || rolar t:Equipe nesta obra
+> Para cadastrar, volte e toque em Nova obra. Preencha o nome, o endereço de entrega, o tipo e o responsável. || clicar b:Voltar ;; clicar b:NOVA OBRA ;; digitar s:input[placeholder^="Ex: Residencial"] => Residencial Ipê
+
+@cronograma | cronograma | Cronograma
+= As etapas da obra, com prazo, responsável e avanço.
+- Arraste a barra para atualizar o percentual
+- Mude a ordem das etapas com as setas
+- Exporta em PDF
+> O Cronograma divide a obra em etapas, cada uma com início, fim, responsável e percentual concluído. || menu cronograma
+> No alto aparece o progresso geral, calculado a partir das etapas. || foco t:Progresso geral da obra
+> Para atualizar o avanço, arraste a barra da etapa. As setas mudam a ordem. || foco c:Fundações
+> Em Nova etapa você informa o nome, as datas, o responsável e as observações. || clicar b:Nova Etapa ;; digitar s:input[placeholder^="Ex: Sondagem"] => Impermeabilização
+> E o botão PDF gera o cronograma pronto para enviar ao cliente. || fechar ;; foco b:PDF
+
+@cronograma_pro | cronograma_pro | Cronograma Pro
+= Planejado contra executado, com índice de prazo e curva S.
+- IDP abaixo de 1 indica atraso
+- Gantt com a linha do previsto para hoje
+- Alertas de inconsistência no planejamento
+> O Cronograma Pro compara o que foi planejado com o que foi executado. || menu cronograma_pro
+> O IDP é o índice de prazo. Igual a um, a obra está no ritmo. Abaixo de um, está atrasada. || foco t:IDP
+> Ao lado estão o avanço físico, o desvio das etapas críticas e o custo base da obra. || foco t:AVANÇO FÍSICO ;; foco t:CUSTO BASE
+> No Gantt, a linha vertical marca quanto cada etapa já deveria ter avançado hoje. || foco c:Estrutura (pilares
+> Na Curva S, as duas linhas mostram o avanço acumulado planejado e o executado. || clicar b:Curva S ;; foco c:Curva S — Avan
+> E a aba Alertas aponta inconsistências no planejamento, quando existem. || clicar b:Alertas
+
+@mapa | mapa | Mapa
+= Visão geral das obras e de quantas pessoas há em cada uma.
+- Obras ativas e total de trabalhadores
+- Toque em uma obra para abrir o cadastro
+> O Mapa dá uma visão rápida de onde está a sua equipe. || menu mapa
+> No alto, o total de obras ativas e de trabalhadores cadastrados. || foco t:Obras ativas
+> O quadro ilustra as obras ativas com um pino para cada uma. || foco c:Mapa visual
+> Na lista, você vê a cidade, a situação e quantas pessoas estão em cada obra. Toque em uma delas para ir ao cadastro. || rolar t:Obras Cadastradas ;; foco c:11 trabalhador
+
+@clientes | clientes | Clientes
+= Os contratantes das obras, com contato e observações.
+- CNPJ ou CPF, telefone, e-mail e endereço
+- O cliente aparece na obra e no contrato
+> Em Clientes ficam os contratantes das suas obras. || menu clientes
+> Cada cadastro guarda o documento, o telefone, o e-mail e observações, como o dia da medição. || foco c:Incorporadora Exemplo
+> Para incluir, toque em mais Cliente, no canto de cima, e preencha os dados. || clicar b:+ Cliente ;; digitar s:input[placeholder^="Ex: Construtora"] => Construtora Horizonte
+> Com o cliente cadastrado, você pode ligá-lo às obras dele. || fechar
+
+@equipe | equipe | Equipe
+= Todos os trabalhadores, com busca, filtros e ficha individual.
+- Filtros prontos: exame vencendo, sem EPI e inapto
+- Ficha com dados, documentos, diária e histórico
+- Imprime a ficha cadastral em A4
+> A tela Equipe reúne todos os trabalhadores da empresa. || menu equipe
+> Os botões do alto filtram quem está com exame vencendo, sem EPI ou inapto. || foco b:ASO 30d ;; foco b:S/ EPI
+> Você também busca por nome ou cargo, ou escolhe uma obra. || digitar s:input[placeholder*="Buscar por nome"] => pedreiro ;; apagar s:input[placeholder*="Buscar por nome"]
+> Toque em uma pessoa para abrir a ficha, com os dados pessoais, a diária, o EPI e os exames. || clicar t:João Batista ;; foco c:Dados Pessoais
+> No alto da ficha você edita os dados ou imprime a ficha cadastral em folha A4. || topo ;; foco b:Imprimir Ficha ;; foco b:Editar
+
+@ficha | ficha | Fichas cadastrais
+= Admissão completa, com exame, EPI e documentos.
+- Dados pessoais, cargo, obra e valor da diária
+- Exame médico com validade e aptidão
+- Tamanhos de EPI e fotos dos documentos
+> A Ficha cadastral é a admissão completa de um novo colaborador. || menu ficha
+> Comece pela foto e pelos dados pessoais: nome, CPF, RG, nascimento e telefone. || digitar s:input[placeholder="Nome completo"] => José da Silva
+> Depois informe o cargo, a obra, a data de início e o valor da diária. É esse valor que a folha usa. || rolar t:Informações Contratuais ;; escolher s:select => Pedreiro
+> Registre o exame médico, com a validade. O sistema avisa quando estiver perto de vencer. || rolar t:Exame Médico (ASO)
+> Anote os tamanhos do uniforme e do EPI, junte as fotos dos documentos e salve a ficha completa. || rolar t:EPI / Uniforme ;; rolar b:SALVAR FICHA
+
+@calendario | calendario | Calendário
+= A presença da equipe, dia por dia, em cores.
+- Verde: 80% ou mais presentes. Amarelo: de 50 a 79%. Vermelho: menos da metade
+- Toque no dia para ver quem veio e quem faltou
+> O Calendário mostra a presença da equipe em cada dia do mês. || menu calendario
+> Escolha a obra. As cores resumem o dia: verde para boa presença, amarelo para presença parcial e vermelho quando menos da metade veio. || foco s:select ;; foco t:≥80%
+> Toque em um dia para ver a lista completa: quem estava presente, quem faltou e quem trouxe atestado. || clicar b:Dia 15 de Dezembro
+> Use as setas para voltar aos meses anteriores. || clicar b:Mês anterior
+
+@folha_quinzenal | folha_quinzenal | Folha de pagamento
+= Dias trabalhados viram valor a pagar, sem planilha.
+- Diária, semanal, quinzenal, mensal, por período ou por ciclo
+- Vales descontados; feriado e atestado conforme a ficha de cada um
+- Exporta em PDF e arquiva no histórico
+> A Folha transforma as presenças do canteiro em valor a pagar. || menu folha_quinzenal
+> Primeiro escolha o tipo: diária, semanal, quinzenal, mensal, personalizada ou por ciclo de cada colaborador. || clicar b:Mensal ;; clicar b:Quinzenal
+> Depois o mês e a quinzena. Feriados nacionais do período aparecem em destaque: recebe quem tem o feriado marcado como pago na ficha. || foco t:FERIADO(S) NESTE
+> Você pode filtrar pela equipe de pagamento ou por obra, e ver o total líquido. || foco b:Equipe 1 ;; rolar t:TOTAL DA FOLHA
+> Na tabela, cada pessoa tem presenças, faltas, atestados, vales, diária e valor líquido. Falta não paga, atestado segue a ficha da pessoa, e o vale é descontado. || rolar s:table
+> No fim, exporte a folha em PDF ou arquive no histórico. || rolar b:EXPORTAR FOLHA ;; foco b:Arquivar esta folha
+
+@hist_folha | hist_folha | Histórico de folhas
+= As folhas arquivadas, para consultar depois.
+- Só entra aqui o que você arquivar na Folha de pagamento
+- Busca por mês ou ano
+> O Histórico guarda as folhas que você já fechou. || menu hist_folha
+> Ele começa vazio. Uma folha só entra aqui quando você a arquiva, na tela Folha de pagamento. || foco t:Nenhuma folha salva
+> Então vamos arquivar uma: na Folha de pagamento, role até o fim e toque em Arquivar esta folha no histórico. || menu folha_quinzenal ;; aceitar ;; clicar b:Arquivar esta folha
+> De volta ao Histórico, ela já aparece na lista. Os vales descontados nela ficam marcados, para não serem cobrados de novo. || menu hist_folha
+> Para achar uma folha antiga, busque pelo mês ou pelo ano. || foco s:input[placeholder*="mês ou ano"]
+
+@adiantamentos | adiantamentos | Adiantamentos
+= Vales registrados uma vez e descontados sozinhos na folha.
+- Total adiantado no mês
+- Mostra em qual folha cada vale foi descontado
+> Em Adiantamentos você registra os vales pagos antes da folha. || menu adiantamentos
+> O alto mostra o total adiantado no mês. || foco c:TOTAL ADIANTADO
+> Para lançar, toque em Registrar adiantamento, escolha o trabalhador, o valor, o motivo e a data. || clicar b:REGISTRAR ADIANTAMENTO ;; escolher s:select#-1 => João Batista ;; digitar s:input[placeholder="500,00"] => 150,00
+> O vale é descontado uma vez só, na folha do período dele. Se passar do valor a pagar, o restante fica para a folha seguinte. || fechar ;; foco t:Cada vale é descontado
+> No histórico, a última coluna mostra se o vale está pendente ou já foi descontado. || foco s:table
+
+@aprovar_mov | aprovar_mov | Movimentações
+= Troca de pessoas entre obras, com aprovação do gestor.
+- O encarregado pede, o gestor aprova ou nega
+- Mudança só por hoje ou definitiva
+> Movimentações controla a troca de pessoas entre obras. || menu aprovar_mov
+> O encarregado faz o pedido pelo celular, e ele chega aqui para o gestor decidir. || foco s:select
+> Troque o filtro para ver também as aprovadas e as negadas. || escolher s:select => Todas
+> Cada pedido mostra quem solicitou, de qual obra para qual obra, o motivo, e se a mudança é só por um dia ou definitiva. || foco c:Residencial Vista Verde
+> Aprovada a mudança, o trabalhador passa para a obra nova. || solta
+
+@contatos | contatos | Contatos
+= A lista telefônica da obra, com ligação e WhatsApp.
+- Trabalhadores e encarregados separados
+- Um toque para ligar ou chamar no WhatsApp
+> Contatos é a agenda da sua equipe, separada por obra. || menu contatos
+> Ao lado de cada nome há dois botões: um liga para a pessoa e o outro abre a conversa no WhatsApp. || foco c:Carlos Andrade
+> Busque pelo nome ou pelo cargo, ou filtre por obra. || digitar s:input[placeholder*="Buscar por nome"] => eletricista ;; apagar s:input[placeholder*="Buscar por nome"]
+> A segunda aba mostra só os encarregados. || clicar b:Encarregados
+
+@exames | exames | Exames (ASO)
+= A validade dos exames médicos da equipe inteira.
+- Vencidos, vencendo em 30 dias, aptos, com restrição e sem exame
+- Lista em PDF
+> Em Exames você acompanha o atestado de saúde ocupacional, o ASO, de cada trabalhador. || menu exames
+> Os cartões separam a equipe: vencidos, vencendo em trinta dias, aptos, com restrição e sem exame. || foco b:Vencendo em 30 dias
+> Toque em um cartão para ver quem está naquele grupo. || clicar b:Aptos ;; clicar b:Vencendo em 30 dias
+> Em cada pessoa, o botão verde chama no WhatsApp para combinar o novo exame. || foco c:Antônio Ferreira
+> E o PDF gera a lista para enviar à clínica. || foco b:PDF
+
+@rh | rh | Aniversários e EPI
+= Quem faz aniversário no mês e quem está sem EPI.
+- Parabéns pelo WhatsApp com um toque
+- EPI pendente em destaque
+> Esta tela junta dois cuidados com a equipe: aniversários e EPI. || menu rh
+> Na primeira aba, os aniversariantes do mês. Um toque abre o WhatsApp com os parabéns. || foco t:Mandar parabéns
+> Na segunda, quem já recebeu o EPI e quem ainda está pendente. || clicar b:EPI
+> Quem está pendente fica no topo da lista, com os tamanhos já anotados na ficha. || foco c:Felipe Nunes
+
+@ferias | ferias | Férias
+= A escala de descanso da equipe.
+- Em férias, programadas e concluídas
+- Início, fim e observação de cada período
+> Em Férias você organiza a escala de descanso. || menu ferias
+> O alto conta quem está em férias agora, quem já tem data marcada e as concluídas. || foco t:Programadas
+> Cada cartão mostra a pessoa, a obra e o período. || foco c:Sérgio Ramos
+> Para marcar, toque em Programar férias, escolha o trabalhador e informe as datas de início e fim. || clicar b:PROGRAMAR ;; escolher s:select#-1 => Paulo Henrique
+
+@rdo | rdo | RDO
+= O relatório diário de obra, pronto em PDF.
+- Nasce sozinho quando o encarregado fecha o dia
+- Numeração separada para cada obra
+- Prévia, PDF, edição e versão semanal
+> O RDO é o relatório diário de obra. Ele nasce sozinho quando o encarregado finaliza o dia no celular. || menu rdo
+> Escolha a obra e a data para ver o relatório daquele dia, com número, clima e quem emitiu. || foco c:RDO DESTE DIA
+> Logo abaixo, a lista guarda todos os RDOs da obra. Toque em Prévia para conferir sem baixar. || clicar b:Prévia
+> A prévia traz presentes, faltas, horas extras, atividades, ocorrências e fotos. || foco t:ATIVIDADES E OBSERVAÇÕES
+> O gestor pode editar o RDO ou baixar o PDF. || fechar ;; topo ;; foco b:Baixar PDF ;; foco b:Editar
+> E o RDO Semanal reúne a semana inteira em um documento só. || foco b:RDO Semanal
+
+@diario | diario | Diário de obra
+= Anotações do dia, digitadas ou ditadas por voz.
+- Ditado por voz, sem precisar digitar
+- A inteligência artificial organiza o texto, se você autorizar
+- Pode levar foto
+> O Diário guarda as anotações da obra: serviços, entregas, visitas e ocorrências. || menu diario
+> Escreva o relato ou toque em Ditar por voz e fale. O texto aparece sozinho. || digitar s:textarea => Concretagem da laje concluída. Chuva fraca no fim da tarde. ;; foco b:Ditar por voz
+> Se quiser, a inteligência artificial organiza o relato. Ela só recebe o texto se você autorizar, e a versão final é sempre sua. || foco t:Organizar o relato com IA
+> Junte uma foto, se precisar, e toque em Adicionar anotação. || rolar b:ADICIONAR ANOTAÇÃO ;; clicar b:ADICIONAR ANOTAÇÃO
+> A anotação entra na lista com o nome, a data e a hora. || foco t:Concretagem da laje concluída
+
+@galeria | galeria | Galeria de fotos
+= Todas as fotos do canteiro, carimbadas e em ordem de data.
+- Carimbo com data, hora, obra, número e autor
+- Filtro por obra e por data
+> A Galeria reúne todas as fotos enviadas pelo canteiro. || menu galeria
+> Elas ficam separadas por dia, e você filtra por obra ou por uma data específica. || foco t:Data específica ;; escolher s:select => Residencial Vista Verde
+> Toque em uma foto para ampliar. O carimbo traz a data, a hora, a obra, o número e quem enviou. || clicar s:img
+> O carimbo é colocado sozinho no envio, o que ajuda a comprovar o andamento da obra. || solta
+
+@produtividade | produtividade | Produtividade
+= Quanto foi executado de cada serviço.
+- Alvenaria, concretagem, reboco, piso, pintura e outros
+- Totais somados por serviço
+> Em Produtividade você registra quanto foi executado de cada serviço. || menu produtividade
+> Escolha a obra, o tipo de serviço, a quantidade e a unidade, e toque em Registrar. || digitar s:input[placeholder="Ex: 25,5"] => 32,5 ;; digitar s:input[placeholder^="Ex: parede"] => Parede sul do bloco A ;; clicar b:REGISTRAR
+> Os totais somam tudo o que já foi feito, serviço por serviço. || rolar t:Totais acumulados
+> E o histórico mostra cada lançamento, com a data, o autor e o local. || rolar t:Histórico
+
+@pedidos | pedidos | Pedidos
+= Do pedido do canteiro à compra, com aprovação do gestor.
+- Aguardando, aprovados e negados
+- Ao aprovar, sai o PDF do pedido para o fornecedor
+- O valor informado entra nos custos da obra
+> Em Pedidos passam todas as solicitações de material. || menu pedidos
+> Os botões do alto separam o que está aguardando, o que foi aprovado e o que foi negado. || foco t:AGUARDANDO
+> Para aprovar, toque em Aprovar e gerar pedido. || clicar b:Aprovar e gerar pedido
+> Informe a forma de pagamento, o prazo e, se quiser, o valor. Esse valor entra nos custos da obra, mas não aparece no PDF do fornecedor. || foco t:Valor total da compra
+> O escritório também cria pedidos: escolha a obra, o fornecedor, a prioridade e os itens. || fechar ;; clicar b:Novo pedido de compra ;; digitar s:input[placeholder^="Ex: Cimento"] => Cimento CP-II
+
+@recebimento | recebimento | Recebimentos
+= A conferência do material quando ele chega à obra.
+- Parte de um pedido aprovado
+- Registra a foto e se veio conforme ou com divergência
+> Em Recebimentos a obra confirma o que chegou. || menu recebimento
+> A lista mostra cada entrega, com a quantidade, a data e a situação: conforme ou com divergência. || foco c:Conforme ;; foco c:Divergência
+> Para registrar, toque em Novo recebimento e escolha o pedido aprovado que está sendo entregue. || clicar b:NOVO RECEBIMENTO
+> Depois tire a foto do material, confira e diga se veio tudo certo. || solta
+
+@fornecedores | fornecedores | Fornecedores
+= Lojas, depósitos e prestadores com contato na mão.
+- Separados por categoria
+- WhatsApp direto do cadastro
+> Fornecedores guarda as lojas, os depósitos e os prestadores com quem você compra. || menu fornecedores
+> Busque pelo nome ou pelo CNPJ, ou filtre por categoria. || foco s:input[placeholder*="Buscar por nome"] ;; foco s:select
+> Cada cartão traz o contato, o telefone e o WhatsApp. || foco c:Depósito Exemplo
+> Para cadastrar, toque em mais Novo e preencha os dados. Depois é só escolher o fornecedor na hora do pedido. || clicar b:+ Novo ;; digitar s:input[placeholder^="Ex: Casa do Pedreiro"] => Casa do Pedreiro
+
+@ativos | ativos | Máquinas e veículos
+= A frota da empresa, com horímetro, custo e combustível.
+- Horímetro ou odômetro e valor por hora
+- Abastecimento lançado no próprio cartão
+> Aqui fica a frota: máquinas, caminhões e carros. || menu ativos
+> Cada cartão mostra a obra, o horímetro, o valor por hora e o gasto com combustível. || foco c:Retroescavadeira 01
+> Para abastecer, toque em Registrar abastecimento e informe os litros, o valor, o horímetro e a foto do cupom. || clicar b:Registrar abastecimento ;; digitar s:input[placeholder="50"] => 60
+> Para incluir uma máquina, toque em Cadastrar ativo. || fechar ;; clicar b:CADASTRAR ATIVO
+
+@frota | frota | Combustível
+= Quanto a frota gasta, por dia, por veículo e por obra.
+- Período de 7 dias até 1 ano
+- Litros, preço médio e consumo por hora
+> Em Combustível você acompanha quanto a frota está gastando. || menu frota
+> Escolha o período e, se quiser, um veículo só. || clicar b:90 dias ;; clicar b:30 dias
+> Os cartões mostram o total gasto, os litros e o preço médio do litro. || foco c:TOTAL GASTO ;; foco c:LITROS
+> O gráfico traz o gasto por dia. Abaixo dele, o gasto e o consumo médio de cada veículo, e o total por obra. || foco c:Gasto por dia ;; rolar t:Gasto por veículo ;; rolar t:Gasto por obra
+> Os números vêm dos abastecimentos registrados em Máquinas e veículos. || solta
+
+@manutencao | manutencao | Manutenções
+= Revisões agendadas antes de a máquina parar.
+- Agenda e histórico
+- Vira alerta quando a data se aproxima
+> Em Manutenções você agenda as revisões antes de a máquina parar. || menu manutencao
+> A agenda mostra o serviço, a obra e quantos dias faltam. || foco c:Troca de óleo
+> Quando o serviço for feito, toque em Marcar como realizada e ele vai para o histórico. || foco b:Marcar como realizada ;; foco b:Histórico
+> Para agendar, escolha máquina, ferramenta ou equipamento, o tipo de manutenção e a próxima data. || clicar b:AGENDAR MANUTENÇÃO
+> Perto da data, o sistema cria um alerta. || fechar
+
+@equip_gestao | equip_gestao | Equipamentos de obra
+= Betoneiras, serras e vibradores: onde estão e em que estado.
+- Código próprio para cada item
+- Disponível, em uso ou quebrado
+> Esta é a lista de equipamentos de obra: betoneiras, vibradores, serras e outros. || menu equip_gestao
+> Cada um tem um código, a obra onde está e a situação: disponível, em uso ou quebrado. || foco c:BET-001
+> Filtre por obra para saber o que há em cada canteiro. || escolher s:select => Galpão Logístico Norte ;; escolher s:select => Todas as obras
+> Para incluir, toque em Adicionar equipamento e informe o nome, o código, a obra e a situação. || clicar b:ADICIONAR EQUIPAMENTO ;; digitar s:input[placeholder="Ex: Betoneira"] => Betoneira 400L
+
+@ferramentas | ferramentas | Ferramentas
+= Ferramentas manuais, por quantidade e estado.
+- Quantidade, obra e conservação
+- Evita comprar o que já existe
+> Em Ferramentas ficam os itens manuais, como carrinhos, enxadas, níveis e andaimes. || menu ferramentas
+> Cada linha mostra a quantidade, a obra e o estado de conservação. || foco c:Enxada
+> Assim você sabe o que já tem antes de comprar de novo. || foco s:select
+> Para incluir, toque em Adicionar ferramenta e informe a quantidade, a obra e o estado. || clicar b:ADICIONAR FERRAMENTA ;; digitar s:input[placeholder^="Ex: Enxada"] => Escada de alumínio
+
+@mov_equip | mov_equip | Transferências
+= Empréstimo e mudança de equipamentos entre obras.
+- Empréstimo tem prazo de devolução
+- Atraso aparece em vermelho e vira alerta
+> Transferências registra os equipamentos que mudam de obra. || menu mov_equip
+> Pode ser um empréstimo, com prazo para voltar, ou uma transferência definitiva. || foco c:Betoneira 400L
+> Se o prazo passar, o atraso aparece em vermelho e vira alerta. Quando o item voltar, toque em Marcar como devolvido. || foco t:Atrasado há ;; foco b:Marcar como devolvido
+> Para pedir, toque em Solicitar movimentação e escolha o item, a obra de destino e o tipo. || clicar b:SOLICITAR MOVIMENTAÇÃO
+> O pedido do encarregado passa pela aprovação do gestor. Quando é o gestor que faz, a aprovação é automática. || foco t:Por ser gestor
+
+@custos | custos | Custos por obra
+= Quanto a obra custou no mês e com o quê.
+- Mão de obra, materiais, combustível, alimentação e despesas
+- Materiais só entram com o valor informado no pedido
+> Em Custos por obra você vê quanto cada canteiro gastou no mês. || menu custos
+> Escolha a obra, o mês e o ano. || foco s:select
+> O total soma mão de obra, materiais, combustível, alimentação e despesas avulsas. || foco t:CUSTO TOTAL APROPRIADO ;; foco c:Composição do custo
+> A barra mostra o peso de cada parte, e a lista abaixo explica de onde veio cada valor. || rolar t:dias-homem
+> Atenção: material só entra se o valor for informado no pedido aprovado. Quando falta, a tela avisa. || topo ;; foco t:sem valor: abra o pedido
+
+@pagamentos | pagamentos | Pagamentos
+= Os dados do contrato e as condições de pagamento da obra.
+- Valor, início, fim e forma de pagamento
+- Aparece na ficha da obra
+> Em Pagamentos ficam as condições do contrato de cada obra. || menu pagamentos
+> Escolha a obra e o sistema carrega o cliente, o documento, o valor e as datas. || foco s:select ;; foco t:Valor do Contrato
+> A forma de pagamento pode ser à vista, por medições, empreitada, por etapas ou mensal. || escolher s:select#1 => Parcelado em medições
+> Em observações, anote cláusulas, retenções e encargos, e salve. || rolar s:textarea ;; digitar s:textarea => Retenção de 5% até a entrega.
+
+@despesas | despesas | Despesas avulsas
+= Os gastos miúdos do canteiro, com comprovante.
+- Frete, pipa d'água, almoço, taxas e outros
+- Entram sozinhas nos custos da obra
+> Despesas avulsas são os gastos do dia a dia que não passam por um pedido. || menu despesas
+> O alto mostra o total do período e as maiores rubricas. || foco c:TOTAL NO PERÍODO
+> Filtre por obra, mês e ano. || foco t:Obra#-1
+> Para lançar, toque em Nova despesa e informe a categoria, a obra, o valor, quem pagou e a foto do comprovante. || clicar b:Nova despesa ;; digitar s:input[placeholder="Ex: 250"] => 180
+> Tudo o que você lança aqui já entra nos custos da obra. || fechar
+
+@consolidado | consolidado | Consolidado
+= Frequência e pedidos do período em um relatório só.
+- Última semana ou último mês
+- Ranking de frequência da equipe
+- Exporta em PDF
+> O Consolidado é o relatório geral do período. || menu consolidado
+> Escolha a última semana ou o último mês, e uma obra ou todas. || escolher s:select => Último mês ;; escolher s:select => Última semana
+> No alto, o total de presenças, faltas e atestados. || foco c:Atestados
+> O ranking compara a frequência de cada pessoa com os dias em que houve chamada. || foco c:Ranking de frequência
+> No fim estão os pedidos do período, e o botão que exporta tudo em PDF. || rolar t:Pedidos no período ;; rolar b:EXPORTAR PDF
+
+@seguranca | seguranca | Segurança e cópias
+= Quem vê o quê, e a cópia de segurança na nuvem.
+- A equipe de campo recebe só os dados da própria obra
+- O dono cria a cópia privada na nuvem
+> Esta tela explica como os dados da empresa ficam protegidos. || menu seguranca
+> A equipe de campo recebe só os dados da obra dela. Cadastros pessoais e folha ficam nas áreas autorizadas do escritório. || foco t:A equipe de campo recebe
+> Na conta do dono da empresa, um botão cria uma cópia privada de segurança na nuvem. || foco t:As cópias da nuvem
+> E, em aparelho compartilhado, use a saída que guarda uma cópia e limpa os dados locais. || foco t:Ao sair em um aparelho
+
+@acessos | acessos | Usuários e acessos
+= Quem entra na empresa e quais áreas cada um abre.
+- Basta cadastrar o Gmail da pessoa
+- Encarregado fica preso à obra dele
+- Escritório pode ter só algumas áreas, como o financeiro
+> Em Usuários e acessos você decide quem entra na empresa. || menu acessos
+> Toque em Adicionar acesso e informe o Gmail da pessoa. Ela entra com o Google, sem senha para passar. || clicar b:ADICIONAR ACESSO ;; digitar s:input[placeholder="exemplo@gmail.com"] => maria@exemplo.com
+> Na equipe de campo, você escolhe o cargo e a obra em que ela vai lançar. || foco t:Obra em que vai lançar
+> No escritório, você escolhe as áreas que ela abre. Por exemplo, só o financeiro. || foco t:Tipo de acesso
+> E, se alguém sair da empresa, edite o cadastro e desative o acesso. || fechar ;; foco c:Carlos Andrade
+
+@empresa | empresa | Empresa
+= Os dados que saem no cabeçalho de todos os documentos.
+- Razão social, CNPJ, responsável técnico e logomarca
+- Preço das refeições
+- Regra da hora extra na folha
+> Em Empresa ficam os dados que saem nos RDOs, nos pedidos e na folha. || menu empresa
+> Preencha a razão social, o CNPJ, o responsável técnico e os contatos. || foco t:Responsável Técnico
+> Informe o preço das refeições. Sem preço, o sistema mostra um traço e não inventa valor. || rolar t:Preços de alimentação
+> Aqui também se decide se as horas extras lançadas pelo encarregado entram no valor da folha. || rolar t:Hora extra na folha
+> Por fim, carregue a logomarca, que aparece no cabeçalho dos relatórios, e salve. || rolar t:Logomarca da Empresa ;; rolar b:SALVAR
+
+@links | links | Links úteis
+= Consulta ao SINAPI e atalhos que a obra usa todo dia.
+- Preço de referência por estado
+- Adicione os seus próprios links
+> Links úteis junta as consultas que você faz fora do sistema. || menu links
+> A primeira é o SINAPI, com os preços de referência da Caixa. Digite o serviço, escolha o estado e busque. || digitar s:input[placeholder^="Código ou descri"] => alvenaria ;; foco b:BUSCAR NO SINAPI
+> Abaixo estão calculadoras, cotações, normas e outros atalhos. || rolar t:MATERIAIS ;; rolar t:NORMAS
+> Para guardar um site seu, toque em Adicionar link. || rolar b:ADICIONAR LINK
+
+@backup | backup | Exportar dados
+= Uma cópia dos cadastros e lançamentos em um arquivo, para guardar com você.
+- Compartilhe pelo WhatsApp, Drive ou e-mail
+- Restaurar traz de volta só o que falta
+> Em Exportar dados você leva uma cópia dos cadastros e lançamentos do sistema. || menu backup
+> O resumo mostra o que vai na cópia: obras, trabalhadores, pedidos, RDOs e mais. || foco c:Resumo dos dados
+> Compartilhe por WhatsApp, Drive ou e-mail, ou baixe o arquivo no computador. A recomendação é fazer isso uma vez por semana. || foco b:COMPARTILHAR ;; foco b:BAIXAR ARQUIVO
+> Em Restaurar, o que falta volta, e o que já existe fica como está hoje. Isso alcança toda a empresa. || rolar t:Restaurar backup
+
+@tutoriais | tutoriais | Tutoriais em vídeo
+= Todos os vídeos e o tour de apresentação, dentro do próprio app.
+- Um vídeo curto para cada tela
+- Tour completo ou rápido, com pausa quando quiser
+- O encarregado vê os vídeos do app dele
+> Em Tutoriais em vídeo ficam todos estes vídeos, separados por área do menu. || menu tutoriais
+> Procure pelo nome da tela e toque no vídeo para assistir. || digitar s:input[aria-label="Buscar tutorial"] => folha ;; foco b:Assistir: Folha de pagamento
+> O tour de apresentação abre cada tela de verdade e explica para que ela serve. || apagar s:input[aria-label="Buscar tutorial"] ;; foco b:Tour completo
+> Sem tempo? O tour rápido passa só pelo essencial. || clicar b:Tour rápido
+> Use Próximo e Anterior para andar. Se parar no meio, dá para continuar depois. || clicar b:Próximo ;; foco s:.km-tour
+
+@ajuda | ajuda | Ajuda
+= Perguntas frequentes, contato, termos e privacidade.
+- Respostas para as dúvidas mais comuns
+- Suporte de segunda a sexta, das 8h às 18h
+> Ficou com dúvida? A Ajuda é o lugar para começar. || menu ajuda
+> Os canais de atendimento funcionam de segunda a sexta, das oito às dezoito horas. || foco t:Precisa de ajuda agora?
+> Em Perguntas, toque em uma dúvida para ler a resposta. || clicar b:Perguntas ;; clicar b:Como começo a usar
+> As outras abas trazem os termos de uso e a política de proteção de dados. || clicar b:Termos ;; clicar b:LGPD
+
+@campo_inicio | campo | App do encarregado
+= A tela do canteiro: tudo que o encarregado usa, no celular.
+- Botões grandes para as tarefas do dia
+- Vê só a própria obra
+- Continua funcionando sem sinal
+> Este é o aplicativo do encarregado, no celular. Ele abre direto na obra em que a pessoa trabalha. || solta
+> O resumo do dia mostra os presentes e as faltas da equipe. || foco t:RESUMO DO DIA
+> Os botões grandes são as tarefas do canteiro: presença, material, fotos e equipamentos. || foco b:Registrar ;; foco b:Solicitar ;; foco b:Enviar ;; foco b:Controle de
+> Abaixo ficam o diário por voz, a produtividade, o recebimento de material e as movimentações. || foco b:Diário de Obra ;; foco b:Produtividade ;; foco b:Mov. Equipamentos
+> Sem internet, o que for lançado fica guardado no aparelho e sobe quando o sinal voltar. || solta
+
+@campo_presenca | campo | Presença e fechamento do dia
+= Do ponto da equipe ao RDO, em quatro passos.
+- Presença, fotos, equipamentos e relato
+- O RDO sai sozinho ao finalizar
+> Todo dia, o encarregado registra a presença e fecha o dia. São quatro passos. || clicar b:Registrar
+> No primeiro, marque cada pessoa: presente, meia diária, falta ou atestado. Ajuste também as horas trabalhadas. || clicar b:Falta#1 ;; clicar b:Presente#1
+> No segundo, tire as fotos do dia. No terceiro, confira os equipamentos e anote o horímetro das máquinas. || clicar b:CONFIRMAR ;; clicar b:AVANÇAR ;; rolar t:HORÍMETRO
+> No último, conte o que foi feito, escrevendo ou falando. Esse relato é obrigatório quando houve gente trabalhando. || clicar b:FINALIZAR DIA ;; digitar s:#relato-dia => Assentamos 40 m² de alvenaria no bloco B. Chegaram 40 sacos de cimento.
+> Toque em Finalizar dia e confirme. O RDO é gerado na hora e já aparece no escritório. || clicar b:FINALIZAR DIA ;; clicar b:CONFIRMAR ;; solta
+
+@campo_material | campo | Pedir material
+= O pedido sai do canteiro e chega ao gestor para aprovar.
+- Busca no catálogo de materiais
+- Vários itens no mesmo pedido
+> Quando falta material, o encarregado pede direto pelo celular. || clicar b:Solicitar
+> Comece a digitar o nome e escolha na lista de materiais. || digitar s:input[placeholder^="Ex: cimento"] => cimento ;; clicar t:Cimento CP-II 50kg
+> Informe a quantidade e junte quantos itens precisar no mesmo pedido. || digitar s:input[placeholder="Ex: 10"] => 40 ;; clicar b:Adicionar à cesta
+> Ao enviar, o gestor recebe o aviso e decide. O encarregado é avisado quando o pedido for aprovado ou negado. || foco b:Enviar
+
+@campo_fotos | campo | Enviar fotos
+= Fotos do canteiro com carimbo automático.
+- Até cinco fotos por envio
+- Data, hora, obra, número e autor na própria imagem
+> Para mandar fotos da obra, toque em Enviar fotos. || clicar b:Enviar
+> Tire a foto na hora ou escolha da galeria do celular. São até cinco por envio. || foco t:Tirar Foto ;; foco t:Escolher da Galeria
+> Cada foto recebe um carimbo com a data, a hora, a obra, o número e o nome de quem enviou. || solta
+> Depois do envio, elas aparecem na Galeria do escritório. || foco b:ENVIAR
+
+@campo_equip | campo | Controle de equipamentos
+= A situação de cada equipamento, atualizada no canteiro.
+- Um toque troca a situação
+- Equipamento quebrado vira alerta para o gestor
+> No Controle de equipamentos, o encarregado informa a situação de cada item da obra. || clicar b:Controle de
+> Toque no botão ao lado do nome para trocar entre em uso, disponível e quebrado. || clicar b:Em Uso#0
+> Um equipamento quebrado vira alerta no painel do gestor. || solta
+> Terminou? Toque em Salvar alterações. || rolar b:SALVAR ALTERAÇÕES
+
+@campo_mov | campo | Mover pessoas e equipamentos
+= O encarregado solicita e o gestor aprova.
+- Pessoas: só por hoje ou definitivo
+- Equipamentos: empréstimo com prazo ou transferência
+> Precisa de reforço na obra? Toque em Movimentação de pessoal. || clicar b:Mov. Pessoal
+> Escolha o trabalhador e a obra de destino, e diga se é só por hoje ou definitivo. || escolher s:select => Eduardo Pires ;; escolher s:select#1 => Residencial Vista Verde ;; foco b:Apenas hoje
+> A mudança só vale depois que o gestor aprovar. || foco t:só será efetivada
+> Para equipamentos é parecido: em Movimentação de equipamentos você pede um empréstimo ou uma transferência. || clicar b:Voltar ;; clicar b:Mov. Equipamentos ;; foco b:SOLICITAR MOVIMENTAÇÃO
